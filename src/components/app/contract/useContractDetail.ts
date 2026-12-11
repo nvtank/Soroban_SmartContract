@@ -17,9 +17,11 @@ export function useContractDetail(id: string, role: UserRole) {
 
   const loadContract = useCallback(async () => {
     try {
-      const data = await apiClient.getContractById(id, queryRole);
+      const [data, txs] = await Promise.all([
+        apiClient.getContractById(id, queryRole),
+        apiClient.getOnchainTxs(id),
+      ]);
       setContract(data);
-      const txs = await apiClient.getOnchainTxs(id);
       setOnchainTxs(txs);
       setError(null);
     } catch (err: unknown) {
@@ -31,16 +33,13 @@ export function useContractDetail(id: string, role: UserRole) {
 
   useEffect(() => {
     let ignore = false;
-    apiClient
-      .getContractById(id, queryRole)
-      .then(async (data) => {
+    Promise.all([apiClient.getContractById(id, queryRole), apiClient.getOnchainTxs(id)])
+      .then(([data, txs]) => {
         if (!ignore) {
           setContract(data);
-          const txs = await apiClient.getOnchainTxs(id);
-          if (!ignore) {
-            setOnchainTxs(txs);
-            setLoading(false);
-          }
+          setOnchainTxs(txs);
+          setError(null);
+          setLoading(false);
         }
       })
       .catch((err: unknown) => {

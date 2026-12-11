@@ -45,12 +45,14 @@ export default function DashboardPage() {
   }, [role]);
 
   useEffect(() => {
+    if (sessionLoading || !user?.id) return;
     let ignore = false;
     apiClient
       .getContracts(role === "TENANT" ? "TENANT" : "LANDLORD")
       .then((data) => {
         if (!ignore) {
           setContracts(data);
+          setError(null);
           setLoading(false);
         }
       })
@@ -64,7 +66,7 @@ export default function DashboardPage() {
     return () => {
       ignore = true;
     };
-  }, [role]);
+  }, [sessionLoading, user?.id, role]);
 
   useEffect(() => {
     const onTourStart = () => {
