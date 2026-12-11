@@ -269,7 +269,7 @@ export function LiveDashboard() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div data-admin-tour="live-controls" className="flex flex-wrap items-center gap-2.5">
           <span
             role="status"
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
@@ -326,7 +326,7 @@ export function LiveDashboard() {
       ) : null}
 
       {/* Hàng nổi bật: Số đang hoạt động + Hàng đợi on-chain */}
-      <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section data-admin-tour="live-metrics" className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <article className="flex min-w-0 flex-col justify-between rounded-[var(--radius-card)] border border-line bg-paper p-6 shadow-[0_12px_32px_-24px_rgb(20_33_61/0.22)] lg:col-span-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-medium text-ink/70">Người dùng đang hoạt động</h2>
@@ -375,6 +375,7 @@ export function LiveDashboard() {
 
       {/* Hai biểu đồ trực tiếp 60 phút */}
       <section
+        data-admin-tour="live-chart"
         aria-label="Biểu đồ trực tiếp 60 phút"
         className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-2"
       >
@@ -406,6 +407,7 @@ export function LiveDashboard() {
       </section>
 
       {/* Dòng sự kiện */}
+      <div data-admin-tour="live-feed">
       <ChartCard
         title="Dòng sự kiện trực tiếp"
         subtitle={`Hiển thị tối đa ${MAX_EVENTS} sự kiện gần nhất · bấm tên người dùng để xem hồ sơ`}
@@ -508,6 +510,7 @@ export function LiveDashboard() {
           </ul>
         )}
       </ChartCard>
+      </div>
     </div>
   );
 }

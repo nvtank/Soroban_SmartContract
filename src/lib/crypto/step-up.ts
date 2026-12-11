@@ -8,7 +8,10 @@ export type StepUpAction =
   | "APPROVE_REFUND"
   | "RESPOND_DEDUCTION"
   | "RESOLVE_DISPUTE"
-  | "EXTEND_DUE";
+  | "EXTEND_DUE"
+  | "ADMIN_LOCK_USER"
+  | "ADMIN_REVOKE_SESSION"
+  | "ADMIN_UPDATE_ROLE";
 
 export async function createStepUpSession(
   db: SupabaseClient,
@@ -39,8 +42,10 @@ export async function requireStepUp(
   // 1. Check header
   let tokenToVerify = request.headers.get("x-step-up-token");
 
-  // Lối tắt demo-step-up chỉ được nhận khi biến môi trường ALLOW_DEMO_STEP_UP_BYPASS=true (mặc định tắt)
+  // Lối tắt demo-step-up chỉ được nhận khi biến môi trường ALLOW_DEMO_STEP_UP_BYPASS=true
+  // trong môi trường dev/test cô lập (không bao giờ bật ở production).
   const allowBypass =
+    process.env.NODE_ENV !== "production" &&
     process.env.DEMO_MODE === "true" &&
     process.env.ALLOW_DEMO_STEP_UP_BYPASS === "true";
 

@@ -18,6 +18,7 @@ import {
   tones,
 } from "./ops-ui";
 import { adminFixturesEnabled, useOpsResource } from "./use-ops-resource";
+import { FeePoolSection } from "./FeePoolSection";
 
 const pageSize = 10;
 const statuses = ONCHAIN_TX_STATUSES;
@@ -149,6 +150,7 @@ export function OnchainOps() {
       title="On-chain"
       description="Theo dõi hàng đợi giao dịch trên Stellar Testnet. Hàng đợi đang chạy tự làm mới mỗi 10 giây."
     >
+      <div data-admin-tour="onchain-counters">
       <OpsEnter className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {(["", ...statuses] as const).map((status) => (
           <button
@@ -168,6 +170,7 @@ export function OnchainOps() {
           </button>
         ))}
       </OpsEnter>
+      </div>
       <ResourceMessage failed={failed} hasData={!!data} reload={reload} />
       {notice && (
         <p role="status" className="rounded-xl bg-primary/10 px-4 py-3 text-sm text-primary-strong">
@@ -180,7 +183,11 @@ export function OnchainOps() {
         </p>
       )}
       {data && (
-        <section className={`${cardClass} overflow-hidden`} aria-labelledby="queue-heading">
+        <section
+          data-admin-tour="onchain-list"
+          className={`${cardClass} overflow-hidden`}
+          aria-labelledby="queue-heading"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
             <h2 id="queue-heading" className="font-bold">
               Giao dịch
@@ -331,6 +338,7 @@ export function OnchainOps() {
           </div>
         </section>
       )}
+      {!adminFixturesEnabled && <FeePoolSection />}
     </OpsPage>
   );
 }

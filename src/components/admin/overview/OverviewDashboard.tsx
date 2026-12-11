@@ -266,8 +266,9 @@ export function OverviewDashboard() {
 
       {data ? (
         <div ref={rootRef} className="space-y-6">
-          {/* Hàng KPI chính */}
+          {/* Hàng KPI chính — bấm để vào thẳng danh sách đã lọc */}
           <section
+            data-admin-tour="overview-kpis"
             aria-label="Chỉ số tổng quan"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
@@ -279,6 +280,7 @@ export function OverviewDashboard() {
               sparklineLabel="Xu hướng người dùng mới 30 ngày"
               subtitle={`${data.kpis.users.landlords} chủ nhà · ${data.kpis.users.tenants} người thuê · +${data.kpis.users.newLast7d} (7 ngày)`}
               tone="primary"
+              href="/admin/nguoi-dung"
               className="[&]:min-w-0"
             />
             <KpiCard
@@ -287,8 +289,9 @@ export function OverviewDashboard() {
               deltaPercent={trendPercent(newContractsVals)}
               sparkline={newContractsVals}
               sparklineLabel="Xu hướng hợp đồng mới 30 ngày"
-              subtitle={`${data.kpis.contracts.byStatus.ACTIVE ?? 0} hiệu lực · ${data.kpis.contracts.byStatus.PENDING_CONFIRMATION ?? 0} chờ xác nhận`}
+              subtitle={`${data.kpis.contracts.byStatus.ACTIVE ?? 0} hiệu lực · ${data.kpis.contracts.expiringSoon ?? 0} sắp hết hạn`}
               tone="primary"
+              href="/admin/hop-dong"
             />
             <KpiCard
               title="Cọc đang giữ (mô phỏng)"
@@ -297,20 +300,23 @@ export function OverviewDashboard() {
               deltaPercent={trendPercent(paymentsVals)}
               sparkline={paymentsVals}
               sparklineLabel="Xu hướng dòng tiền thanh toán mô phỏng 30 ngày"
-              subtitle={`Mô phỏng · ${data.kpis.deposits.byStatus.RECORDED ?? 0} khoản đã ghi nhận`}
+              subtitle={`Mô phỏng · ${data.kpis.deposits.byStatus.RECORDED ?? 0} khoản đã ghi nhận · xem lưu ký`}
               tone="primary"
+              href="/admin/luu-ky"
             />
             <KpiCard
               title="Kỳ thuê quá hạn"
               value={data.kpis.rent.byStatus.OVERDUE ?? 0}
               subtitle={`Mô phỏng ${formatVndVi(data.kpis.rent.overdueAmount)} cần theo dõi`}
               tone={(data.kpis.rent.byStatus.OVERDUE ?? 0) > 0 ? "amber" : "primary"}
+              href="/admin/hop-dong?status=ACTIVE"
             />
             <KpiCard
               title="Tranh chấp đang mở"
               value={openDisputes}
               subtitle={`${data.kpis.disputes.byStatus.IN_PROGRESS ?? 0} đang xử lý · ${data.kpis.disputes.byStatus.RESOLVED ?? 0} đã thống nhất`}
               tone={openDisputes > 0 ? "brick" : "neutral"}
+              href="/admin/hop-dong?status=ACTIVE"
             />
             <KpiCard
               title="Tỷ lệ on-chain thành công"
@@ -320,11 +326,50 @@ export function OverviewDashboard() {
               sparklineLabel="Xu hướng giao dịch on-chain xác nhận 30 ngày"
               subtitle={`${data.kpis.onchain.byStatus.CONFIRMED ?? 0} xác nhận · ${data.kpis.onchain.byStatus.FAILED ?? 0} lỗi (30 ngày)`}
               tone={data.kpis.onchain.successRate >= 0.9 ? "primary" : "amber"}
+              href="/admin/on-chain"
+            />
+          </section>
+
+          {/* Hàng KPI Tài chính, Bất động sản, Đối soát & Rủi ro (bấm để drill-down) */}
+          <section
+            data-admin-tour="overview-finance"
+            aria-label="Chỉ số tài chính, phòng và cảnh báo"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <KpiCard
+              title="Bất động sản & Phòng"
+              value={data.kpis.properties?.total ?? data.kpis.contracts.total}
+              subtitle={`${data.kpis.properties?.occupied ?? 0} đã thuê · ${data.kpis.properties?.vacant ?? 0} phòng trống`}
+              tone="primary"
+              href="/admin/hop-dong?tab=properties"
+            />
+            <KpiCard
+              title="Doanh thu phí (mô phỏng)"
+              value={Number(data.kpis.revenue?.collectedTotal ?? "0")}
+              formatValue={formatVndCompactVi}
+              subtitle={`Phải thu ${formatVndVi(data.kpis.revenue?.receivableTotal ?? "0")} · không gồm cọc/thuê`}
+              tone="primary"
+              href="/admin/doanh-thu"
+            />
+            <KpiCard
+              title="Sai lệch đối soát"
+              value={data.kpis.reconciliation?.pendingDiscrepancies ?? 0}
+              subtitle={`${data.kpis.reconciliation?.batches ?? 0} đợt sao kê · chưa đối soát ${formatVndCompactVi(Number(data.kpis.escrow?.unreconciledAmount ?? "0"))}`}
+              tone={(data.kpis.reconciliation?.pendingDiscrepancies ?? 0) > 0 ? "amber" : "primary"}
+              href="/admin/doi-soat?resolutionStatus=PENDING"
+            />
+            <KpiCard
+              title="Cảnh báo rủi ro đang mở"
+              value={data.kpis.risk?.openAlerts ?? 0}
+              subtitle={`${data.kpis.risk?.highCriticalOpen ?? 0} mức cao/nghiêm trọng · quy tắc ngưỡng rõ`}
+              tone={(data.kpis.risk?.openAlerts ?? 0) > 0 ? "brick" : "neutral"}
+              href="/admin/giam-sat?status=OPEN"
             />
           </section>
 
           {/* Biểu đồ xu hướng 30 ngày */}
           <section
+            data-admin-tour="overview-charts"
             aria-label="Biểu đồ xu hướng 30 ngày"
             className="grid grid-cols-1 gap-5 lg:grid-cols-2"
           >

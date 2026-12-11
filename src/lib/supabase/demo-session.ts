@@ -13,7 +13,7 @@ export const LEGACY_DEMO_COOKIES = ["rentflow_demo_user_id", "rentflow_demo_user
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 const ROLES: readonly UserRole[] = ["LANDLORD", "TENANT", "ADMIN_DEMO"];
 
-export type SessionClaims = { uid: string; role: UserRole; exp: number };
+export type SessionClaims = { uid: string; role: UserRole; exp: number; jti?: string };
 
 function sessionSecret(): string | null {
   const secret = process.env.SESSION_SECRET;
@@ -25,10 +25,20 @@ function sign(secret: string, payload: string): string {
 }
 
 /** Ký phiên cho người dùng đã xác thực (OTP hoặc Passkey). Trả null khi thiếu secret. */
-export function createSessionToken(uid: string, role: UserRole, nowMs = Date.now()): string | null {
+export function createSessionToken(
+  uid: string,
+  role: UserRole,
+  nowMs = Date.now(),
+  jti?: string,
+): string | null {
   const secret = sessionSecret();
   if (!secret || !ROLES.includes(role)) return null;
-  const claims: SessionClaims = { uid, role, exp: Math.floor(nowMs / 1000) + SESSION_TTL_SECONDS };
+  const claims: SessionClaims = {
+    uid,
+    role,
+    exp: Math.floor(nowMs / 1000) + SESSION_TTL_SECONDS,
+    ...(jti ? { jti } : {}),
+  };
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `${payload}.${sign(secret, payload)}`;
 }

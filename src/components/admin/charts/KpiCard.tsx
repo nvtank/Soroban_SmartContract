@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { formatNumberVi } from "./format";
@@ -19,6 +20,7 @@ export type KpiCardProps = {
   sparkline?: number[];
   sparklineLabel?: string;
   tone?: KpiTone;
+  href?: string;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function KpiCard({
   sparkline,
   sparklineLabel,
   tone = "primary",
+  href,
   className = "",
 }: KpiCardProps) {
   const reducedMotion = usePrefersReducedMotion();
@@ -68,9 +71,9 @@ export function KpiCard({
   const deltaPositive = typeof deltaPercent === "number" && deltaPercent > 0;
   const deltaNegative = typeof deltaPercent === "number" && deltaPercent < 0;
 
-  return (
+  const content = (
     <article
-      className={`flex min-w-0 flex-col justify-between rounded-[var(--radius-card)] border border-line bg-paper p-5 shadow-[0_12px_32px_-24px_rgb(20_33_61/0.22)] ${className}`}
+      className={`flex h-full min-w-0 flex-col justify-between rounded-[var(--radius-card)] border border-line bg-paper p-5 shadow-[0_12px_32px_-24px_rgb(20_33_61/0.22)] ${href ? "transition-colors hover:border-primary/45 hover:bg-white" : ""} ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium text-ink/70">{title}</p>
@@ -116,4 +119,14 @@ export function KpiCard({
       </div>
     </article>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className="block min-w-0 rounded-[var(--radius-card)]">
+        {content}
+      </Link>
+    );
+  }
+
+  return content;
 }

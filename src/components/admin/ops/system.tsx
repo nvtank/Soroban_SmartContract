@@ -129,6 +129,7 @@ export function SystemOps() {
               Làm mới
             </button>
           </div>
+          <div data-admin-tour="system-health">
           <OpsEnter className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <HealthCard
               title="Cơ sở dữ liệu"
@@ -215,7 +216,12 @@ export function SystemOps() {
               </p>
             )}
           </OpsEnter>
-          <section className={`${cardClass} p-4 sm:p-5`} aria-labelledby="mode-heading">
+          </div>
+          <section
+            data-admin-tour="system-mode"
+            className={`${cardClass} p-4 sm:p-5`}
+            aria-labelledby="mode-heading"
+          >
             <h2 id="mode-heading" className="mb-3 font-bold">
               Chế độ vận hành
             </h2>
@@ -230,7 +236,11 @@ export function SystemOps() {
               </div>
             </dl>
           </section>
-          <section className={`${cardClass} space-y-3 p-4 sm:p-5`} aria-labelledby="jobs-heading">
+          <section
+            data-admin-tour="system-jobs"
+            className={`${cardClass} space-y-3 p-4 sm:p-5`}
+            aria-labelledby="jobs-heading"
+          >
             <h2 id="jobs-heading" className="font-bold">
               Tác vụ nền
             </h2>

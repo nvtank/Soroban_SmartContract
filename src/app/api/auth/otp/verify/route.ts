@@ -2,6 +2,7 @@ import { z } from "zod";
 import { safeEqual } from "@/lib/demo/auth";
 import { setSessionCookie } from "@/lib/supabase/demo-session-cookie";
 import { auditSession } from "@/lib/admin/server/activity";
+import { createTrackedAdminSession } from "@/lib/admin/server/sessions";
 import { withApi, parseJson, ok, ApiError } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createCustodyWallet } from "@/lib/crypto/custody";
@@ -38,12 +39,13 @@ export const POST = withApi(async (request: Request) => {
   );
 
   const isDemo = process.env.DEMO_MODE === "true";
+  const isAdminDemoPhone = phone === "0900000004" || phone === "0900000005";
   const isFixedDemoNumber =
-    phone === "0900000001" || phone === "0900000002" || phone === "0900000003" || phone === "0900000004";
+    phone === "0900000001" || phone === "0900000002" || phone === "0900000003" || isAdminDemoPhone;
 
   let isValid = false;
 
-  if (phone === "0900000004") {
+  if (isAdminDemoPhone) {
     // Tài khoản quản trị demo: mã OTP là BÍ MẬT do người vận hành đặt (DEMO_ADMIN_OTP), không bao giờ công khai.
     // Nếu không đặt biến này thì không ai đăng nhập quản trị được. Không dùng bảng auth_otps cho số này.
     isValid = isDemo && safeEqual(code, process.env.DEMO_ADMIN_OTP ?? "", 8);
@@ -96,27 +98,53 @@ export const POST = withApi(async (request: Request) => {
   // 3. Find or create profile
   const { data: existingProfile } = await admin
     .from("profiles")
-    .select("id, role, full_name, phone")
+    .select("id, role, full_name, phone, account_status, admin_scope")
     .eq("phone", phone)
     .maybeSingle();
 
-  // Vai trò do máy chủ quyết định: CHỈ 0900000004 mới nhận ADMIN_DEMO, client không tự chọn được
-  const serverAssignedRole: SessionUser["role"] =
-    phone === "0900000004" ? "ADMIN_DEMO" : body.role === "LANDLORD" ? "LANDLORD" : "TENANT";
+  if (existingProfile?.account_status === "LOCKED") {
+    throw new ApiError(
+      "FORBIDDEN",
+      undefined,
+      "Tài khoản hiện đang bị khóa. Vui lòng liên hệ quản trị viên RentFlow.",
+    );
+  }
+
+  // Vai trò do máy chủ quyết định: CHỈ 0900000004 (OPERATOR) và 0900000005 (VIEWER) nhận ADMIN_DEMO
+  const serverAssignedRole: SessionUser["role"] = isAdminDemoPhone
+    ? "ADMIN_DEMO"
+    : body.role === "LANDLORD"
+      ? "LANDLORD"
+      : "TENANT";
+  const defaultAdminScope =
+    phone === "0900000004" ? "OPERATOR" : phone === "0900000005" ? "VIEWER" : "NONE";
 
   let user: SessionUser;
 
   if (existingProfile) {
     let finalRole: SessionUser["role"] = existingProfile.role;
-    if (phone === "0900000004") {
+    let finalScope = existingProfile.admin_scope ?? defaultAdminScope;
+    if (isAdminDemoPhone) {
       finalRole = "ADMIN_DEMO";
-      if (existingProfile.role !== "ADMIN_DEMO") {
-        await admin.from("profiles").update({ role: "ADMIN_DEMO" }).eq("id", existingProfile.id);
+      if (phone === "0900000005" && finalScope !== "VIEWER") {
+        finalScope = "VIEWER";
+      } else if (phone === "0900000004" && finalScope === "NONE") {
+        finalScope = "OPERATOR";
+      }
+      if (existingProfile.role !== "ADMIN_DEMO" || existingProfile.admin_scope !== finalScope) {
+        await admin
+          .from("profiles")
+          .update({ role: "ADMIN_DEMO", admin_scope: finalScope })
+          .eq("id", existingProfile.id);
       }
     } else if (existingProfile.role === "ADMIN_DEMO") {
-      // Số điện thoại không phải 0900000004 không bao giờ được giữ vai trò ADMIN_DEMO
+      // Số điện thoại không phải admin demo không bao giờ tự giữ vai trò ADMIN_DEMO qua luồng OTP thường
       finalRole = serverAssignedRole;
-      await admin.from("profiles").update({ role: finalRole }).eq("id", existingProfile.id);
+      finalScope = "NONE";
+      await admin
+        .from("profiles")
+        .update({ role: finalRole, admin_scope: "NONE" })
+        .eq("id", existingProfile.id);
     }
 
     user = {
@@ -124,6 +152,8 @@ export const POST = withApi(async (request: Request) => {
       role: finalRole,
       fullName: existingProfile.full_name,
       phone: existingProfile.phone,
+      adminScope: finalScope,
+      accountStatus: "ACTIVE",
     };
   } else {
     // Create new user via seed_demo_user RPC
@@ -138,7 +168,9 @@ export const POST = withApi(async (request: Request) => {
             ? "Lê Văn Cường"
             : phone === "0900000004"
               ? "Quản trị viên Demo"
-              : "Người dùng");
+              : phone === "0900000005"
+                ? "Kiểm toán viên Chỉ xem (Demo)"
+                : "Người dùng");
 
     const newUserId =
       isFixedDemoNumber && phone === "0900000001"
@@ -149,7 +181,9 @@ export const POST = withApi(async (request: Request) => {
             ? "00000000-0000-0000-0000-000000000003"
             : isFixedDemoNumber && phone === "0900000004"
               ? "00000000-0000-0000-0000-000000000004"
-              : crypto.randomUUID();
+              : isFixedDemoNumber && phone === "0900000005"
+                ? "00000000-0000-0000-0000-000000000005"
+                : crypto.randomUUID();
 
     const { error: seedError } = await admin.rpc("seed_demo_user", {
       p_id: newUserId,
@@ -163,11 +197,17 @@ export const POST = withApi(async (request: Request) => {
       throw new ApiError("INTERNAL_ERROR", undefined, "Không thể tạo tài khoản người dùng.");
     }
 
+    if (defaultAdminScope !== "NONE") {
+      await admin.from("profiles").update({ admin_scope: defaultAdminScope }).eq("id", newUserId);
+    }
+
     user = {
       id: newUserId,
       role: serverAssignedRole,
       fullName: fullName,
       phone: phone,
+      adminScope: defaultAdminScope,
+      accountStatus: "ACTIVE",
     };
   }
 
@@ -175,7 +215,11 @@ export const POST = withApi(async (request: Request) => {
   await createCustodyWallet(admin, user.id);
 
   // Phiên đăng nhập là cookie httpOnly do server ký, client không sửa được uid hay role.
-  if (await setSessionCookie(user.id, user.role)) await auditSession(user.id, "LOGIN");
+  const jti =
+    user.role === "ADMIN_DEMO"
+      ? await createTrackedAdminSession(admin, user.id, request, "ADMIN_OTP_DEMO")
+      : undefined;
+  if (await setSessionCookie(user.id, user.role, jti)) await auditSession(user.id, "LOGIN");
 
   return ok({ user, isDemo });
 });

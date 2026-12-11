@@ -69,6 +69,7 @@ export function AuditOps() {
       description="Theo dõi hoạt động theo ngày (giờ Việt Nam). Các thao tác quản trị được đánh dấu trong dòng thời gian."
     >
       <form
+        data-admin-tour="audit-filters"
         onSubmit={applyFilters}
         className={`${cardClass} grid items-end gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:p-5`}
       >
@@ -119,7 +120,7 @@ export function AuditOps() {
       </form>
       <ResourceMessage failed={failed} hasData={!!data} reload={reload} />
       {data && (
-        <>
+        <div data-admin-tour="audit-timeline" className="space-y-6">
           {!grouped.size && (
             <p className={`${cardClass} p-5 text-sm text-ink/65`}>Không tìm thấy hoạt động phù hợp.</p>
           )}
@@ -174,7 +175,7 @@ export function AuditOps() {
             total={data.total}
             onPage={(page) => setQuery({ ...query, page })}
           />
-        </>
+        </div>
       )}
     </OpsPage>
   );

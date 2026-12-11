@@ -99,6 +99,21 @@ Contract Testnet: `CCDNF4D4HRIDYSHBEOV2IYC2XQSTD7VPSFZ4NSGCT2QVDPJ7RX4UBVXU`.
 
 Sản phẩm cung cấp tài liệu thô cho: 3.2 kiến trúc (`docs/CONTRACTS.md`, bảng On-chain/Off-chain ở `/minh-bach`), 3.3 Smart Contract (`docs/ABI.md`), 4.1 và 4.2 (README, ảnh chụp màn hình), 4.3 kiểm thử (`docs/TEST_REPORT.md`), 4.4 hạn chế (mục 1 đến 3 của file này). Các chương 1, 2, 5 (thị trường, đối thủ, mô hình kinh doanh, SWOT, lộ trình) là việc của nhóm viết và tìm nguồn.
 
+## 9. Bảng kiểm 10 phân hệ Admin Dashboard (bản hoàn thiện local)
+
+| Phân hệ | Trạng thái | Tuyến / tệp chính | Ghi chú trung thực |
+|---|---|---|---|
+| 1. Tổng quan (KPI bấm lọc) | Đạt (dữ liệu local) | `/admin`, `OverviewDashboard.tsx`, `src/domain/admin/metrics.ts` | 10 thẻ KPI nối trực tiếp DB (người dùng, bất động sản/phòng, hợp đồng, giao dịch, lưu ký, doanh thu phí, đối soát lệch, cảnh báo rủi ro, quá hạn, tranh chấp, on-chain); bấm mở đúng danh sách đã lọc. |
+| 2. Đối soát ngân hàng (CSV mô phỏng) | Đạt (mô phỏng ngân hàng) | `/admin/doi-soat`, `src/domain/admin/reconciliation.ts` | Nhập CSV, validate & preview trước khi lưu; phát hiện khớp, sai tiền, thiếu ở mỗi phía, trùng và mơ hồ; nhập lại cùng tệp không nhân đôi (`file_hash`); case mơ hồ không tự ghép; xử lý thủ công có lý do + audit; **không** tự đánh dấu đã thanh toán hay kích hoạt giải ngân. |
+| 3. Giám sát giao dịch (quy tắc có ngưỡng) | Đạt (mô phỏng dòng tiền) | `/admin/giam-sat`, `src/domain/admin/risk.ts` | Phát hiện giao dịch trùng, lệch số tiền lớn (≥500.000đ hoặc ≥20%), nhiều giao dịch liên tiếp (≥3 trong 15 phút), thất bại lặp (≥2 trong 24h) và số tiền bất thường so với hợp đồng; lọc, xem chi tiết, đổi trạng thái + lý do + lịch sử người xử lý. **Không dùng AI**. |
+| 4. Theo dõi tiền lưu ký | Đạt (mô phỏng số dư) | `/admin/luu-ky`, `src/domain/admin/escrow.ts` | Hiển thị số dư cọc đang giữ, tiền thuê chuyển tiếp, vào/ra, khoản đang chờ và nghĩa vụ hoàn trả; phân tách 3 lớp (sao kê mô phỏng vs RentFlow ghi nhận vs khoản chưa đối soát); drill-down tới hợp đồng & giao dịch/biên lai; **chỉ xem**, không có nút chuyển/rút/giải ngân. |
+| 5. Người dùng & phân quyền | Đạt (KYC mô phỏng) | `/admin/nguoi-dung`, `/admin/nguoi-dung/[id]`, `src/domain/admin/users-admin.ts` | Tách `LANDLORD`/`TENANT`/`ADMIN_DEMO` (`VIEWER` vs `OPERATOR`); tạo/cập nhật/khóa/mở khóa kiểm quyền server + step-up (`ADMIN_LOCK_USER`/`ADMIN_UPDATE_ROLE`) + audit; KYC mô phỏng; lịch sử hoạt động; che SĐT. |
+| 6. Bất động sản & hợp đồng | Đạt (dữ liệu local) | `/admin/hop-dong`, `/admin/hop-dong/[id]`, `src/domain/admin/properties.ts` | Phòng trống/đã thuê/bảo trì nối hợp đồng; lọc hợp đồng hiệu lực/sắp hết hạn (≤30 ngày); kỳ thuê & lịch sử thanh toán. |
+| 7. Giao dịch & Fee Pool XLM | Đạt (tiền VND mô phỏng; hash Testnet xác minh) | `/admin/thanh-toan`, `/admin/on-chain`, `src/domain/admin/fee-pool.ts` | Tiền thuê/cọc/hoàn tiền, trạng thái, mã tham chiếu (`order_code`), lịch sử; bảng Quỹ phí XLM tách rõ giao dịch `TESTNET_VERIFIED` (5 hash xác nhận thật trên `CCDNF4D4HRIDYSHBEOV2IYC2XQSTD7VPSFZ4NSGCT2QVDPJ7RX4UBVXU`) và `DEMO_FIXTURE` (nạp Friendbot mô phỏng), không bịa hash giả. |
+| 8. Doanh thu phí | Đạt (mô phỏng phí nền tảng) | `/admin/doanh-thu`, `src/domain/admin/revenue.ts` | Chỉ tính phí RentFlow thực sự được hưởng; tách `COLLECTED` (đã thu) và `RECEIVABLE` (phải thu); **không** cộng tiền thuê hay tiền cọc; chỉ hiển thị loại phí có dữ liệu thật trong DB. |
+| 9. Bảo mật & quản trị | Đạt (chưa thử Passkey điện thoại thật) | `/admin/bao-mat`, `/admin/nhat-ky`, `src/lib/admin/auth.ts`, `src/lib/admin/server/sessions.ts` | RBAC server (`VIEW` vs `OPERATE`), RLS khóa `service_role` trên 9 bảng mới, step-up MFA/Passkey cho thao tác nhạy cảm, chặn bypass khi `NODE_ENV=production`, quản lý & thu hồi phiên `admin_sessions`, ghi `audit_logs`. |
+| 10. Báo cáo & xuất CSV | Đạt (dữ liệu local) | `/admin/bao-cao`, `src/domain/admin/reports.ts` | Lọc theo khoảng thời gian, số tổng khớp bảng nguồn, xuất CSV 8 nhóm (người dùng, bất động sản, hợp đồng, giao dịch, lưu ký, đối soát, doanh thu, rủi ro) theo quyền, chống CSV injection và ghi audit log. |
+
 ## 8. Việc còn lại theo thứ tự ưu tiên
 
 1. Deploy Demo Online (Vercel, Supabase cloud) trước 06/12.

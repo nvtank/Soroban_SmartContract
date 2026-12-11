@@ -11,10 +11,11 @@ Dịch vụ bảo chứng tiền cọc và thu tiền thuê nhà tự động. D
 | Smart contract Soroban trên Stellar Testnet                     | **Thật** (`CCDNF4D4HRIDYSHBEOV2IYC2XQSTD7VPSFZ4NSGCT2QVDPJ7RX4UBVXU`) |
 | Hàng đợi ghi on-chain, thử lại, Fee-Bump (CAP-15)               | **Thật**                                                              |
 | Passkey (WebAuthn), mã bước hai dùng một lần                    | **Thật** (đã thử với thiết bị Passkey ảo, chưa thử điện thoại thật)   |
-| Database, phân quyền RLS, nhật ký                               | **Thật**                                                              |
-| Đăng nhập OTP                                                   | Mô phỏng (mã `123456`, chưa có SMS)                                   |
+| Database, phân quyền RLS, RBAC Admin (`VIEWER`/`OPERATOR`), nhật ký | **Thật** |
+| Đối soát ngân hàng (CSV sao kê), giám sát giao dịch theo quy tắc, tiền lưu ký, doanh thu phí, KYC | **Mô phỏng** (dữ liệu & quy tắc chạy thật trên DB local, ngân hàng/KYC là mô phỏng) |
+| Đăng nhập OTP                                                   | Mô phỏng (mã `123456` cho người dùng, `DEMO_ADMIN_OTP` cho admin; chưa có SMS) |
 | VietQR, xác nhận tiền về, tài khoản escrow ngân hàng, giải ngân | **Mô phỏng**                                                          |
-| payOS                                                           | Có mã, **chưa kiểm chứng** (chưa có khóa)                             |
+| payOS                                                           | Có mã, **chưa kiểm chứng** (chưa có khóa; payOS chỉ tạo link/QR, **không** phải tài khoản escrow) |
 | SEP-10, Stellar Anchor                                          | **Chưa làm** (lộ trình)                                               |
 
 Chi tiết đối chiếu yêu cầu: `docs/REQUIREMENTS_CHECK.md`. Kết quả kiểm thử: `docs/TEST_REPORT.md`. Kịch bản trình diễn: `docs/DEMO_SCRIPT.md`.
@@ -36,9 +37,26 @@ Nạp dữ liệu demo: đăng nhập rồi vào **Admin demo** bấm "Chuẩn b
 
 ```bash
 curl -X POST -H "origin: http://localhost:3112" http://localhost:3112/api/demo/prepare
+# Nạp bổ sung dữ liệu đối soát, cảnh báo rủi ro, lưu ký, doanh thu phí và Fee Pool XLM trên DB local cô lập:
+curl -X POST -H "authorization: Bearer $CRON_SECRET" -H "origin: http://localhost:3112" http://localhost:3112/api/demo/seed-admin
 ```
 
-Tài khoản demo (OTP mô phỏng `123456`): chủ nhà `0900000001`, người thuê `0900000002` và `0900000003`.
+Tài khoản demo (OTP mô phỏng `123456` cho người dùng; `DEMO_ADMIN_OTP` cho quản trị viên):
+- Chủ nhà: `0900000001`
+- Người thuê: `0900000002` và `0900000003`
+- Quản trị viên vận hành (`OPERATOR`, toàn quyền xem + xử lý): `0900000004` (đăng nhập tại `/admin/dang-nhap`)
+- Kiểm toán viên chỉ xem (`VIEWER`, chỉ xem & xuất báo cáo, không được thao tác ghi): `0900000005`
+
+### Admin Dashboard (`/admin/**`)
+
+- `/admin`: Tổng quan KPI nối dữ liệu thật (bấm KPI đi vào danh sách đã lọc) và biểu đồ 30 ngày.
+- `/admin/doi-soat`: Đối soát ngân hàng (nhập sao kê CSV mô phỏng, xem trước trước khi lưu, trùng lặp idempotent, xử lý thủ công có lý do & audit, không tự xác nhận thanh toán hay giải ngân).
+- `/admin/giam-sat`: Giám sát giao dịch theo quy tắc định tính có ngưỡng rõ (không dùng AI), xử lý cảnh báo và giữ lịch sử thay đổi.
+- `/admin/luu-ky`: Theo dõi tiền lưu ký (mô phỏng) tách 3 cột: số dư sao kê mô phỏng, số RentFlow ghi nhận và chênh lệch chưa đối soát; chỉ xem, không có nút chuyển/rút/giải ngân.
+- `/admin/doanh-thu`: Doanh thu phí RentFlow (tách `Đã thu` / `Phải thu`, không cộng tiền thuê hay tiền cọc).
+- `/admin/nguoi-dung`, `/admin/hop-dong` (gồm tab Bất động sản/phòng), `/admin/thanh-toan` (tiền thuê/cọc/hoàn cọc), `/admin/on-chain` (gồm Quỹ phí XLM dùng giao dịch Stellar Testnet đã xác minh và fixture ghi rõ nguồn), `/admin/bao-mat` (RBAC, phiên quản trị, step-up), `/admin/bao-cao` (tổng hợp & xuất CSV theo quyền), `/admin/nhat-ky`, `/admin/khoi-phuc`, `/admin/he-thong`.
+
+Chi tiết API quản trị: `docs/ADMIN_API.md`.
 
 ## Biến môi trường
 

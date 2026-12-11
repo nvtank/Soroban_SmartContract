@@ -258,7 +258,10 @@ export function ContractDetailView({ params }: { params: Promise<{ id: string }>
       </p>
 
       {/* Tóm tắt hợp đồng */}
-      <section className="rounded-3xl border border-line bg-paper p-5 shadow-[0_10px_30px_-24px_rgb(20_33_61/0.22)]">
+      <section
+        data-admin-tour="contract-detail-header"
+        className="rounded-3xl border border-line bg-paper p-5 shadow-[0_10px_30px_-24px_rgb(20_33_61/0.22)]"
+      >
         <h2 className="mb-4 text-base font-bold text-ink">Tóm tắt hợp đồng</h2>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -314,7 +317,7 @@ export function ContractDetailView({ params }: { params: Promise<{ id: string }>
       </section>
 
       {/* Bảng kỳ thuê */}
-      <section className="space-y-3">
+      <section data-admin-tour="contract-detail-periods" className="space-y-3">
         <div>
           <h2 className="text-base font-bold text-ink">Các kỳ thuê</h2>
           <p className="text-xs text-ink/60">Lịch đóng tiền thuê và phí trễ hạn (mô phỏng).</p>

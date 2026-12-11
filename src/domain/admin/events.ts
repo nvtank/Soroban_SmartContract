@@ -43,6 +43,16 @@ const extraSummaries = new Map([
   ["ADMIN_APPROVE_RECOVERY", "Quản trị viên duyệt khôi phục tài khoản"],
   ["ADMIN_RUN_OVERDUE_SCAN", "Chạy quét các kỳ quá hạn"],
   ["ADMIN_FLUSH_ONCHAIN", "Xử lý hàng đợi giao dịch"],
+  ["ADMIN_RECONCILIATION_IMPORT", "Nhập sao kê CSV mô phỏng để đối soát"],
+  ["ADMIN_RECONCILIATION_RESOLVE", "Ghi nhận xử lý thủ công sai lệch đối soát"],
+  ["ADMIN_RISK_SCAN", "Chạy quét quy tắc giám sát giao dịch"],
+  ["ADMIN_RISK_ALERT_UPDATE", "Cập nhật trạng thái xử lý cảnh báo rủi ro"],
+  ["ADMIN_USER_CREATED", "Quản trị viên tạo tài khoản mới"],
+  ["ADMIN_USER_UPDATED", "Quản trị viên cập nhật hồ sơ / KYC mô phỏng"],
+  ["ADMIN_USER_LOCKED", "Quản trị viên khóa tài khoản người dùng"],
+  ["ADMIN_USER_UNLOCKED", "Quản trị viên mở khóa tài khoản người dùng"],
+  ["ADMIN_SESSION_REVOKED", "Thu hồi phiên đăng nhập quản trị"],
+  ["ADMIN_REPORT_EXPORT", "Xuất báo cáo CSV theo quyền"],
   ["RENT_MARKED_OVERDUE", "Ghi nhận kỳ thanh toán quá hạn"],
   ["CHARGE_CREATED", "Tạo khoản phụ thu"],
   ["CHARGE_MARKED_PAID", "Ghi nhận thanh toán khoản phụ thu"],
@@ -61,6 +71,7 @@ const entityLabels: Record<TargetType, string> = {
 
 const knownEntities = new Set([
   "profiles",
+  "properties",
   "rental_contracts",
   "deposits",
   "rent_periods",
@@ -70,6 +81,12 @@ const knownEntities = new Set([
   "disputes",
   "contract_charges",
   "recovery_requests",
+  "bank_statement_batches",
+  "reconciliation_items",
+  "risk_alerts",
+  "platform_fee_entries",
+  "admin_sessions",
+  "reports",
   "jobs",
 ]);
 

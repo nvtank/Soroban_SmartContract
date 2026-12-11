@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { auditSession } from "@/lib/admin/server/activity";
+import { createTrackedAdminSession } from "@/lib/admin/server/sessions";
 import { demoAdminPasswordConfig, matchesDemoAdminPassword } from "@/lib/admin/server/password";
 import { ApiError, ok, parseJson, withApi } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
@@ -32,12 +33,13 @@ export const POST = withApi(async (request: Request) => {
 
   const { data: profile, error } = await db
     .from("profiles")
-    .select("id, role")
+    .select("id, role, account_status")
     .eq("phone", "0900000004")
     .maybeSingle();
   if (error) throw new ApiError("INTERNAL_ERROR");
-  if (profile?.role !== "ADMIN_DEMO") throw new ApiError("FORBIDDEN");
-  if (!(await setSessionCookie(profile.id, "ADMIN_DEMO"))) throw new ApiError("INTERNAL_ERROR");
+  if (profile?.role !== "ADMIN_DEMO" || profile.account_status === "LOCKED") throw new ApiError("FORBIDDEN");
+  const jti = await createTrackedAdminSession(db, profile.id, request, "ADMIN_PASSWORD_DEMO");
+  if (!(await setSessionCookie(profile.id, "ADMIN_DEMO", jti))) throw new ApiError("INTERNAL_ERROR");
 
   await auditSession(profile.id, "LOGIN");
   return ok({ user: { role: "ADMIN_DEMO" } });

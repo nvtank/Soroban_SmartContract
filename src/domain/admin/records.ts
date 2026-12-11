@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { UserRole } from "@/domain/dto";
+import type { AccountStatus, AdminScope, KycStatus, UserRole } from "@/domain/dto";
 import { ApiError } from "@/lib/api/http";
 import { getExplorerTxUrl } from "@/lib/stellar/explorer";
 import type {
@@ -8,10 +8,12 @@ import type {
   AdminOnchainRow,
   AdminPaymentRow,
   AdminRecoveryRow,
+  AdminRefundSummaryRow,
   AdminUserDetailDto,
   AdminUserRow,
 } from "./dto";
 import { recentEvents } from "./events";
+import { computeDaysUntil } from "./properties";
 import {
   bounds,
   displayText,
@@ -35,6 +37,12 @@ type UserRecord = {
   role: UserRole;
   full_name: string | null;
   phone: string | null;
+  account_status?: AccountStatus;
+  kyc_status?: KycStatus;
+  kyc_note?: string | null;
+  admin_scope?: AdminScope;
+  locked_reason?: string | null;
+  locked_at?: string | null;
   created_at: string;
   last_active_at: string | null;
   landlord: Count;
@@ -43,7 +51,7 @@ type UserRecord = {
   wallet: { stellar_public_key: string } | null;
 };
 
-const userFields = `id,role,full_name,phone,created_at,last_active_at,
+const userFields = `id,role,full_name,phone,account_status,kyc_status,kyc_note,admin_scope,locked_reason,locked_at,created_at,last_active_at,
   landlord:rental_contracts!landlord_id(count),tenant:rental_contracts!tenant_id(count),
   passkeys:passkey_credentials(count),wallet:custody_wallets(stellar_public_key)`;
 
@@ -54,6 +62,12 @@ function userRow(row: UserRecord): AdminUserRow {
     fullName: displayText(row.full_name),
     phoneMasked: maskPhone(row.phone),
     role: row.role,
+    accountStatus: row.account_status ?? "ACTIVE",
+    kycStatus: row.kyc_status ?? "UNVERIFIED",
+    kycNote: displayText(row.kyc_note ?? null),
+    adminScope: row.admin_scope ?? (row.role === "ADMIN_DEMO" ? "OPERATOR" : "NONE"),
+    lockedReason: displayText(row.locked_reason ?? null),
+    lockedAt: row.locked_at ?? null,
     createdAt: row.created_at,
     lastActiveAt: row.last_active_at,
     contractCount: (row.landlord[0]?.count ?? 0) + (row.tenant[0]?.count ?? 0),
@@ -65,6 +79,8 @@ function userRow(row: UserRecord): AdminUserRow {
 export async function listUsers(db: SupabaseClient, query: AdminQuery) {
   let rows = db.from("profiles").select(userFields, { count: "exact" });
   if (query.role) rows = rows.eq("role", query.role);
+  if (query.kyc) rows = rows.eq("kyc_status", query.kyc);
+  if (query.accountStatus) rows = rows.eq("account_status", query.accountStatus);
   if (query.q) {
     rows = isId(query.q) ? rows.eq("id", query.q) : rows.ilike("full_name", like(query.q));
   }
@@ -88,19 +104,23 @@ type ContractRecord = {
   tenant: Name;
   rent_amount: string;
   deposit_amount: string;
+  start_date?: string;
+  end_date?: string;
   created_at: string;
   overdue: Count;
   confirmed: Count;
   chain: Count;
 };
 
-const contractFields = `id,room_label,status,rent_amount::text,deposit_amount::text,created_at,
+const contractFields = `id,room_label,status,rent_amount::text,deposit_amount::text,start_date,end_date,created_at,
   deposit:deposits(status),dispute:disputes(status),landlord:profiles!landlord_id(full_name),tenant:profiles!tenant_id(full_name),
   overdue:rent_periods(count),confirmed:onchain_txs(count),chain:onchain_txs(count)`;
 
 const roomLabel = (value: string | null) => displayText(value) ?? "Phòng thuê";
 
 function contractRow(row: ContractRecord): AdminContractRow {
+  const daysUntilEnd = row.status === "ACTIVE" ? computeDaysUntil(row.end_date ?? null) : null;
+  const isExpiringSoon = daysUntilEnd !== null && daysUntilEnd >= 0 && daysUntilEnd <= 30;
   return {
     id: row.id,
     roomLabel: roomLabel(row.room_label),
@@ -113,6 +133,10 @@ function contractRow(row: ContractRecord): AdminContractRow {
     depositAmount: row.deposit_amount,
     overduePeriods: row.overdue[0]?.count ?? 0,
     onchain: { confirmed: row.confirmed[0]?.count ?? 0, total: row.chain[0]?.count ?? 0 },
+    startDate: row.start_date,
+    endDate: row.end_date,
+    daysUntilEnd,
+    isExpiringSoon,
     createdAt: row.created_at,
   };
 }
@@ -128,6 +152,11 @@ function contractQuery(db: SupabaseClient, count?: "exact") {
 export async function listContracts(db: SupabaseClient, query: AdminQuery) {
   let rows = contractQuery(db, "exact");
   if (query.status) rows = rows.eq("status", query.status);
+  if (query.expiring === "soon") {
+    const today = new Date().toISOString().slice(0, 10);
+    const in30Days = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    rows = rows.eq("status", "ACTIVE").gte("end_date", today).lte("end_date", in30Days);
+  }
   if (query.q) {
     const fields = ilikeAny(["room_label"], query.q);
     rows = rows.or(isId(query.q) ? `${fields},id.eq.${query.q}` : fields);
@@ -148,6 +177,7 @@ type PaymentRecord = {
   room: Room;
   kind: AdminPaymentRow["kind"];
   period_no: number | null;
+  business_amount?: string;
   expected_amount: string;
   paid_amount: string;
   status: AdminPaymentRow["status"];
@@ -156,7 +186,7 @@ type PaymentRecord = {
   created_at: string;
 };
 
-const paymentFields = `id,contract_id,order_code::text,kind,period_no,expected_amount::text,
+const paymentFields = `id,contract_id,order_code::text,kind,period_no,business_amount::text,expected_amount::text,
   paid_amount::text,status,provider,is_simulated,created_at,room:rental_contracts(room_label)`;
 export const fundedStatuses = new Set(["CONFIRMED", "UNDERPAID", "OVERPAID"]);
 
@@ -165,6 +195,7 @@ async function paymentRows(db: SupabaseClient, rows: PaymentRecord[]): Promise<A
     .filter((payment) => fundedStatuses.has(payment.status))
     .map((payment) => payment.order_code);
   const dates = new Map<string, string>();
+  const counts = new Map<string, number>();
   for (let offset = 0; offset < codes.length; offset += 100) {
     const events = await readAll<{ order_code: string; created_at: string }>((from, to) =>
       db
@@ -175,20 +206,25 @@ async function paymentRows(db: SupabaseClient, rows: PaymentRecord[]): Promise<A
         .order("id")
         .range(from, to),
     );
-    for (const event of events)
+    for (const event of events) {
       if (!dates.has(event.order_code)) dates.set(event.order_code, event.created_at);
+      counts.set(event.order_code, (counts.get(event.order_code) ?? 0) + 1);
+    }
   }
   return rows.map((row) => ({
     id: row.id,
     contractId: row.contract_id,
     roomLabel: roomLabel(row.room?.room_label ?? null),
+    orderCode: row.order_code,
     kind: row.kind,
     periodNo: row.period_no,
+    businessAmount: row.business_amount ?? row.expected_amount,
     expectedAmount: row.expected_amount,
     paidAmount: row.paid_amount,
     status: row.status,
     provider: row.provider === "PAYOS" ? "PAYOS" : "SIMULATED",
     isSimulated: row.is_simulated,
+    eventCount: counts.get(row.order_code) ?? 0,
     createdAt: row.created_at,
     settledAt: dates.get(row.order_code) ?? null,
   }));
@@ -251,9 +287,11 @@ async function matchingRooms(db: SupabaseClient, query: string) {
 export async function listPayments(db: SupabaseClient, query: AdminQuery) {
   let rows = db.from("payments").select(paymentFields, { count: "exact" });
   if (query.status) rows = rows.eq("status", query.status);
+  if (query.kind && (query.kind === "DEPOSIT" || query.kind === "RENT")) rows = rows.eq("kind", query.kind);
   if (query.q) {
     const rooms = await matchingRooms(db, query.q);
     const filters = [ilikeAny(["provider", "kind"], query.q)];
+    if (/^\d{4,}$/.test(query.q)) filters.push(`order_code.eq.${query.q}`);
     if (isId(query.q)) filters.push(`id.eq.${query.q}`, `contract_id.eq.${query.q}`);
     if (rooms.length) filters.push(`contract_id.in.(${rooms.join(",")})`);
     rows = rows.or(filters.join(","));
@@ -263,6 +301,50 @@ export async function listPayments(db: SupabaseClient, query: AdminQuery) {
     .order("id")
     .range(...bounds(query));
   return pageOf(await paymentRows(db, read<PaymentRecord[]>(result)), result, query);
+}
+
+type DepositRefundDbRow = {
+  contract_id: string;
+  status: AdminRefundSummaryRow["depositStatus"];
+  paid_amount: string;
+  refund_amount: string;
+  deducted_amount: string;
+  landlord_refund_amount: string | null;
+  tenant_refund_amount: string | null;
+  created_at: string;
+  contract: {
+    room_label: string;
+    landlord: Name;
+    tenant: Name;
+  } | null;
+};
+
+export async function listRefunds(db: SupabaseClient): Promise<AdminRefundSummaryRow[]> {
+  const rows = await readAll<DepositRefundDbRow>((from, to) =>
+    db
+      .from("deposits")
+      .select(
+        "contract_id,status,paid_amount::text,refund_amount::text,deducted_amount::text,landlord_refund_amount::text,tenant_refund_amount::text,created_at,contract:rental_contracts(room_label,landlord:profiles!landlord_id(full_name),tenant:profiles!tenant_id(full_name))",
+      )
+      .in("status", ["PENDING_REFUND", "PENDING_DISPUTE", "REFUNDED", "DEDUCTED"])
+      .order("created_at", { ascending: false })
+      .order("contract_id")
+      .range(from, to),
+  );
+
+  return rows.map((r) => ({
+    contractId: r.contract_id,
+    roomLabel: roomLabel(r.contract?.room_label ?? null),
+    landlordLabel: shortName(r.contract?.landlord?.full_name ?? null) ?? "Chủ nhà",
+    tenantLabel: shortName(r.contract?.tenant?.full_name ?? null),
+    depositStatus: r.status,
+    paidAmount: r.paid_amount,
+    refundAmount: r.refund_amount,
+    deductedAmount: r.deducted_amount,
+    landlordRefundAmount: r.landlord_refund_amount,
+    tenantRefundAmount: r.tenant_refund_amount,
+    createdAt: r.created_at,
+  }));
 }
 
 export async function listOnchain(db: SupabaseClient, query: AdminQuery) {

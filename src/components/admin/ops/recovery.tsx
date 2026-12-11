@@ -64,8 +64,15 @@ export function RecoveryOps() {
         </p>
       )}
       {data && (
-        <section aria-labelledby="recovery-heading" className={`${cardClass} overflow-hidden`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <section
+          data-admin-tour="recovery-list"
+          aria-labelledby="recovery-heading"
+          className={`${cardClass} overflow-hidden`}
+        >
+          <div
+            data-admin-tour="recovery-header"
+            className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <h2 id="recovery-heading" className="font-bold">
                 Yêu cầu chờ duyệt

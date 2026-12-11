@@ -7,6 +7,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { AdminSidebarBrand, AdminSidebarNav, adminSectionTitle } from "./AdminSidebar";
 import { AdminTopBar } from "./AdminTopBar";
+import { AdminTourProvider } from "../tour/AdminTourProvider";
 
 gsap.registerPlugin(useGSAP);
 
@@ -73,7 +74,10 @@ function AdminWorkspace({ children, segment }: { children: ReactNode; segment: s
       >
         Bỏ qua điều hướng
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col self-start border-r border-line bg-white lg:flex">
+      <aside
+        data-admin-tour="sidebar-nav"
+        className="sticky top-0 hidden h-dvh flex-col self-start border-r border-line bg-white lg:flex"
+      >
         <div className="px-4 py-5">
           <AdminSidebarBrand compact={compact} />
         </div>
@@ -150,5 +154,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   if (segment === "dang-nhap") return children;
 
-  return <AdminWorkspace segment={segment}>{children}</AdminWorkspace>;
+  return (
+    <AdminTourProvider>
+      <AdminWorkspace segment={segment}>{children}</AdminWorkspace>
+    </AdminTourProvider>
+  );
 }

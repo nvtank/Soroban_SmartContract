@@ -1,3 +1,17 @@
 body:has([data-admin-area]) > :is(.custom-cursor-follower, .custom-cursor-dot) {
   display: none;
 }
+
+[data-admin-area] dialog:modal {
+  overscroll-behavior: contain;
+}
+
+[data-admin-area] dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+[data-admin-tour-popup][popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+  margin: 0;
+}

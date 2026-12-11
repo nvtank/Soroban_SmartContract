@@ -46,7 +46,19 @@ async function authenticate(
 const fieldClass =
   "mt-2 w-full rounded-xl border border-line bg-paper px-4 py-3 text-base text-ink focus:border-primary aria-invalid:border-brick";
 
-export function AdminLoginForm({ passwordEnabled }: { passwordEnabled: boolean }) {
+type DemoAutofillConfig = {
+  operatorPhone: string;
+  viewerPhone: string;
+  otp: string;
+};
+
+export function AdminLoginForm({
+  passwordEnabled,
+  demoAutofill = null,
+}: {
+  passwordEnabled: boolean;
+  demoAutofill?: DemoAutofillConfig | null;
+}) {
   const searchParams = useSearchParams();
   const cardRef = useRef<HTMLElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
@@ -54,8 +66,8 @@ export function AdminLoginForm({ passwordEnabled }: { passwordEnabled: boolean }
   const submittingRef = useRef(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
+  const [phone, setPhone] = useState(demoAutofill?.operatorPhone ?? "");
+  const [code, setCode] = useState(demoAutofill?.otp ?? "");
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -76,8 +88,35 @@ export function AdminLoginForm({ passwordEnabled }: { passwordEnabled: boolean }
   function changePhone() {
     setStep("phone");
     setError("");
-    setCode("");
+    setCode(demoAutofill?.otp ?? "");
     requestAnimationFrame(() => phoneRef.current?.focus());
+  }
+
+  async function quickLogin(targetPhone: string) {
+    if (!demoAutofill || submittingRef.current) return;
+    submittingRef.current = true;
+    setError("");
+    setPhone(targetPhone);
+    setCode(demoAutofill.otp);
+    setPending(true);
+    let redirecting = false;
+    try {
+      const result = await authenticate("otp/verify", { phone: targetPhone, code: demoAutofill.otp });
+      if (result?.user?.role !== "ADMIN_DEMO") {
+        setError("Tài khoản này không có quyền quản trị");
+        await logoutServerAction();
+        return;
+      }
+      window.location.replace(adminDestination(searchParams.get("next")));
+      redirecting = true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Có lỗi xảy ra. Vui lòng thử lại.");
+    } finally {
+      if (!redirecting) {
+        setPending(false);
+        submittingRef.current = false;
+      }
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -92,6 +131,15 @@ export function AdminLoginForm({ passwordEnabled }: { passwordEnabled: boolean }
     try {
       if (!passwordEnabled && !enterOtp) {
         await authenticate("otp/request", { phone });
+        const cleanPhone = phone.trim();
+        if (
+          demoAutofill &&
+          (cleanPhone === demoAutofill.operatorPhone || cleanPhone === demoAutofill.viewerPhone)
+        ) {
+          setCode(demoAutofill.otp);
+        } else {
+          setCode("");
+        }
         setStep("otp");
         requestAnimationFrame(() => otpRef.current?.focus());
         return;
@@ -142,6 +190,43 @@ export function AdminLoginForm({ passwordEnabled }: { passwordEnabled: boolean }
               ? "Nhập mã OTP để xác minh quyền truy cập."
               : "Xác minh số điện thoại của tài khoản quản trị."}
           </p>
+        )}
+
+        {!passwordEnabled && demoAutofill && (
+          <div className="mt-5 space-y-2 rounded-2xl border border-line bg-paper/70 p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-ink/75">Vào nhanh bản demo local (tự điền SĐT & OTP)</span>
+              <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-bold text-ink">
+                MÔ PHỎNG
+              </span>
+            </div>
+            <div className="grid gap-2">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void quickLogin(demoAutofill.operatorPhone)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-primary/30 bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-primary/5 disabled:opacity-60"
+              >
+                <span>
+                  <strong className="block text-sm text-ink">Admin vận hành (OPERATOR)</strong>
+                  <span className="font-mono text-ink/65">{demoAutofill.operatorPhone}</span>
+                </span>
+                <span className="font-bold text-primary-strong">Vào ngay →</span>
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => void quickLogin(demoAutofill.viewerPhone)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-paper disabled:opacity-60"
+              >
+                <span>
+                  <strong className="block text-sm text-ink">Admin chỉ xem (VIEWER)</strong>
+                  <span className="font-mono text-ink/65">{demoAutofill.viewerPhone}</span>
+                </span>
+                <span className="font-bold text-ink/75">Vào xem →</span>
+              </button>
+            </div>
+          </div>
         )}
 
         <form className="mt-7" method="post" onSubmit={submit} aria-busy={pending}>

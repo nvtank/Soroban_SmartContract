@@ -108,3 +108,22 @@ Cùng công cụ đo (Chrome, CPU chậm 4 lần, bản build production, cuộn
 | 3 | 59,0 | 16,8 | 1 | 0 | 0 |
 
 Kết luận trung thực: trung bình gần 60 FPS, nhưng số khung giật **dao động lớn giữa các lần** (1 đến 10) trong khi lượng vẽ lại gần như không đổi, nên phần lớn dao động đến từ tải của máy đo. **Chưa khẳng định đạt** mục tiêu ≤ 3 khung giật. Đã bỏ hiệu ứng bo góc (gây vẽ lại cả khối lớn); blur chỉ còn trên chữ tiêu đề.
+
+## 8. Kiểm thử hoàn thiện Admin Dashboard v2 (DB local cô lập)
+
+Toàn bộ kiểm thử Admin Dashboard v2 chạy trên **Supabase local cô lập** (`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54421`, Docker `supabase_db_rentflow` cổng `54422`), tắt tự đẩy on-chain (`ONCHAIN_AUTO_FLUSH=false`, `STELLAR_FRIENDBOT_URL=http://127.0.0.1:1/disabled`), **không** chạm Supabase cloud, **không** phát giao dịch Stellar Testnet mới.
+
+| Bộ kiểm thử | Kết quả | Lệnh / Phạm vi |
+|---|---|---|
+| TypeScript | **Đạt** (0 lỗi) | `pnpm typecheck` |
+| ESLint | **Đạt** (0 lỗi, 1 cảnh báo có sẵn ở `src/lib/stellar/outbox.ts`) | `pnpm lint` |
+| Quét bí mật (working tree + git history) | **Sạch** | `node scripts/scan-secrets.mjs` |
+| Build production (Next.js 16.4.6 Turbopack) | **Đạt** (77/77 routes) | `pnpm build` |
+| Unit & tích hợp (Vitest + RLS trên DB local) | **58/58 tệp, 444/444 đạt** (gồm 56 bộ cũ + `tests/unit/admin-dashboard-v2.test.ts` 5/5 + `tests/integration/admin-dashboard-v2.test.ts` 6/6) | `source .env.agents.local && ONCHAIN_AUTO_FLUSH=false pnpm test` |
+| Playwright E2E — Admin Auth & Admin v2 luồng đầy đủ | **10/10 đạt** (18.4s): `tests/e2e/admin-auth.spec.ts` (6/6) + `tests/e2e/admin-v2-flow.spec.ts` (4/4: KPI → nhập CSV lặp idempotent → xử lý lệch có audit & reload bền vững → cảnh báo rủi ro → lưu ký tách biệt doanh thu → RBAC `VIEWER` bị chặn ghi, `LANDLORD`/`TENANT` bị chặn 403 → responsive 390px) | `E2E_BASE_URL=http://localhost:3119 pnpm exec playwright test tests/e2e/admin-auth.spec.ts tests/e2e/admin-v2-flow.spec.ts` |
+| Playwright E2E — Banner mô phỏng & không thuật ngữ Web3 | **7/7 đạt** (5.0s) | `E2E_BASE_URL=http://localhost:3119 pnpm exec playwright test tests/e2e/web3-jargon-and-banner.spec.ts` |
+| Playwright E2E — Fixtures mode (`admin-overview`, `admin-data`, `admin-ops`) | **Not run hoàn chỉnh** (`next dev` tạo cache chạm giới hạn ổ đĩa 99% `ENOSPC`) | Không báo Đạt |
+| Playwright E2E — Luồng phát giao dịch Stellar Testnet trực tiếp (`demo-flow.spec.ts`, `demo-video.spec.ts`) | **Not run** (giữ nguyên ràng buộc không phát giao dịch Testnet mới; các luồng nghiệp vụ cũ đã kiểm chứng hồi quy qua 56 bộ Vitest/integration trên DB local) | Không báo Đạt |
+| Deploy Vercel / migrate Supabase cloud / deploy lại Soroban | **Not run** (theo ràng buộc chỉ làm local) | Không thực hiện |
+
+Trạng thái dữ liệu mẫu trên DB local sau kiểm thử: đã dọn các bản ghi test tạm và chạy lại `POST /api/demo/seed-admin` sạch, bảo toàn 12 giao dịch Stellar Testnet đã xác nhận trên contract `CCDNF4D4HRIDYSHBEOV2IYC2XQSTD7VPSFZ4NSGCT2QVDPJ7RX4UBVXU`, kèm đủ các trường hợp đối soát (`MATCHED`, `AMOUNT_MISMATCH`, `MISSING_IN_RENTFLOW`, `MISSING_IN_BANK`, `DUPLICATE`, `AMBIGUOUS`) và 2 cảnh báo rủi ro sẵn sàng trình diễn.

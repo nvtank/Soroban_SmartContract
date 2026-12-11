@@ -14,6 +14,9 @@ export type IsoDate = string;
 export type IsoDateTime = string;
 
 export type UserRole = "LANDLORD" | "TENANT" | "ADMIN_DEMO";
+export type AdminScope = "NONE" | "VIEWER" | "OPERATOR";
+export type AccountStatus = "ACTIVE" | "LOCKED";
+export type KycStatus = "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
 export type PaymentKind = "DEPOSIT" | "RENT";
 export type PaymentProvider = "PAYOS" | "SIMULATED";
 export type JourneyStep = "SIGN" | "DEPOSIT" | "RENT" | "SETTLE" | "DISPUTE";
@@ -23,6 +26,8 @@ export type SessionUser = {
   role: UserRole;
   fullName: string | null;
   phone: string | null;
+  adminScope?: AdminScope;
+  accountStatus?: AccountStatus;
 };
 
 export type ContractSummaryDto = {

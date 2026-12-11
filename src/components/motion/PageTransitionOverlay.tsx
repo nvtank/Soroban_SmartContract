@@ -12,9 +12,18 @@ export function PageTransitionOverlay() {
   const isFirstRender = useRef(true);
 
   useEffect(() => {
+    const overlay = overlayRef.current;
+    const logo = logoRef.current;
+
     // Không chạy hiệu ứng ở lần tải đầu tiên để tránh giật giao diện
     if (isFirstRender.current) {
       isFirstRender.current = false;
+      return;
+    }
+
+    // Không hiển thị màn che chuyển trang khi điều hướng trong khu vực quản trị (/admin/**)
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+      if (overlay) overlay.style.display = "none";
       return;
     }
 
@@ -22,8 +31,6 @@ export function PageTransitionOverlay() {
       return;
     }
 
-    const overlay = overlayRef.current;
-    const logo = logoRef.current;
     if (!overlay || !logo) return;
 
     // Timeline mở màn che màu mực (ink)

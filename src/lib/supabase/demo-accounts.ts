@@ -30,6 +30,15 @@ export const DEMO_USERS = {
     phone: "0900000004",
     fullName: "Quản trị viên Demo",
     role: "ADMIN_DEMO" as const,
+    adminScope: "OPERATOR" as const,
+  },
+  ADMIN_VIEWER: {
+    id: "00000000-0000-0000-0000-000000000005",
+    email: "admin.viewer@rentflow.local",
+    phone: "0900000005",
+    fullName: "Kiểm toán viên Chỉ xem (Demo)",
+    role: "ADMIN_DEMO" as const,
+    adminScope: "VIEWER" as const,
   },
 };
 

@@ -61,6 +61,38 @@ Dữ liệu có sẵn sau bước chuẩn bị:
 | Web lỗi hoàn toàn | Phát video quay sẵn (`demo-assets/demo-backup.webm`, quay bằng lệnh `pnpm e2e:video`) và mở explorer cho giao dịch thật. |
 | Online không truy cập được | Chạy bản local như trên. |
 
+## Kịch bản trình diễn Admin Dashboard (3 đến 4 phút)
+
+> Mọi sao kê ngân hàng, VietQR, số dư lưu ký và KYC trong bảng quản trị đều là **mô phỏng**. Quỹ phí XLM hiển thị rõ đâu là giao dịch **Stellar Testnet thật đã xác minh** và đâu là fixture nạp Friendbot.
+
+### Chuẩn bị dữ liệu Admin (chỉ trên Supabase local cô lập)
+
+1. Bật Supabase local (`pnpm dlx supabase start`) và kiểm tra biến `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54421`.
+2. Khởi chạy app local và nạp dữ liệu Admin demo (idempotent):
+   ```bash
+   curl -X POST -H "authorization: Bearer $CRON_SECRET" -H "origin: http://localhost:3112" http://localhost:3112/api/demo/seed-admin
+   ```
+3. Mở `/admin/dang-nhap`, đăng nhập bằng tài khoản `OPERATOR` (`0900000004`, OTP `DEMO_ADMIN_OTP`). Có thể mở cửa sổ ẩn danh khác với tài khoản `VIEWER` (`0900000005`) để chứng minh phân quyền chỉ xem.
+
+### Luồng trình diễn Admin
+
+1. **Tổng quan KPI (`/admin`)**: Chỉ 10 thẻ KPI nối dữ liệu thật (cọc lưu ký, doanh thu phí tách biệt, chênh lệch đối soát, cảnh báo rủi ro). Bấm thẻ **Chênh lệch đối soát** để đi thẳng vào danh sách đã lọc `/admin/doi-soat?resolutionStatus=PENDING`.
+2. **Đối soát ngân hàng (`/admin/doi-soat`)**:
+   - Tải thử một tệp CSV sao kê mô phỏng → bấm **Xem trước** để xem kiểm tra định dạng và phân loại trước khi lưu → bấm **Lưu đợt đối soát**.
+   - Tải lại đúng tệp CSV đó một lần nữa → hệ thống báo đã nhập (`alreadyImported`), **không** sinh thêm bản ghi trùng.
+   - Mở danh sách các dòng lệch sẵn có (`Khớp`, `Sai tiền`, `Thiếu trên RentFlow`, `Thiếu trên sao kê`, `Trùng`, `Mơ hồ — không tự ghép`).
+   - Chọn một dòng `Mơ hồ` hoặc `Sai tiền`, bấm **Xử lý thủ công**, nhập lý do nghiệp vụ và lưu → kiểm tra thông báo: đối soát **không** tự đánh dấu đã nhận tiền hay kích hoạt giải ngân. Tải lại trang (`F5`) để chứng minh trạng thái và lý do được giữ nguyên trong database.
+3. **Giám sát giao dịch (`/admin/giam-sat`)**:
+   - Chỉ bảng quy tắc định tính có ngưỡng minh bạch (nhấn mạnh **không dùng AI** kết luận gian lận).
+   - Mở chi tiết một cảnh báo (ví dụ: `Lệch số tiền lớn` hoặc `Giao dịch trùng`), cập nhật trạng thái sang `Đang điều tra` kèm lý do → kiểm tra lịch sử người xử lý, thời gian và lý do được ghi nhận đầy đủ.
+4. **Tiền lưu ký vs Doanh thu tách biệt (`/admin/luu-ky` & `/admin/doanh-thu`)**:
+   - Vào `/admin/luu-ky`: chỉ 3 lớp số dư tách bạch (**Sao kê ngân hàng mô phỏng** vs **RentFlow ghi nhận** vs **Khoản chưa đối soát**), bấm drill-down từ hợp đồng xuống giao dịch/mã tham chiếu. Chỉ rõ trang chỉ theo dõi, **không có nút chuyển/rút/giải ngân**.
+   - Chuyển sang `/admin/doanh-thu`: chứng minh doanh thu phí RentFlow (tách `Đã thu` / `Phải thu`) hoàn toàn tách khỏi tiền cọc và tiền thuê.
+5. **Quỹ phí XLM, Bảo mật, Nhật ký & Báo cáo**:
+   - Mở `/admin/on-chain#fee-pool`: chỉ rõ các dòng có nhãn `TESTNET_VERIFIED` (kèm hash xác minh trên Stellar Expert) tách biệt khỏi dòng `DEMO_FIXTURE`.
+   - Mở `/admin/nhat-ky` và `/admin/bao-mat`: xem toàn bộ thao tác vừa làm trong `audit_logs` và danh sách phiên quản trị đang hoạt động.
+   - Mở `/admin/bao-cao`: chọn khoảng ngày, đối chiếu số tổng khớp dữ liệu nguồn và tải xuống 1 tệp CSV.
+
 ## Việc cần làm trước ngày thi
 
 - Đã quay video dự phòng `demo-assets/demo-backup.webm` (có thể tái tạo bất kỳ lúc nào bằng `pnpm e2e:video`).

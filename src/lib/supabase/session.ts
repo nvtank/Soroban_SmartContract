@@ -20,16 +20,19 @@ export async function getOptionalUser(): Promise<SessionUser | null> {
     if (!error && user) {
       const { data: profile } = await admin
         .from("profiles")
-        .select("id, role, full_name, phone")
+        .select("id, role, full_name, phone, account_status, admin_scope")
         .eq("id", user.id)
         .maybeSingle();
 
       if (profile) {
+        if (profile.account_status === "LOCKED") return null;
         return {
           id: profile.id,
           role: profile.role,
           fullName: profile.full_name,
           phone: profile.phone,
+          adminScope: profile.admin_scope ?? (profile.role === "ADMIN_DEMO" ? "OPERATOR" : "NONE"),
+          accountStatus: profile.account_status ?? "ACTIVE",
         };
       }
 
@@ -38,6 +41,8 @@ export async function getOptionalUser(): Promise<SessionUser | null> {
         role: "TENANT",
         fullName: user.user_metadata?.full_name ?? null,
         phone: user.phone ?? null,
+        adminScope: "NONE",
+        accountStatus: "ACTIVE",
       };
     }
   } catch {
@@ -51,19 +56,30 @@ export async function getOptionalUser(): Promise<SessionUser | null> {
     const cookieStore = await cookies();
     const session = verifyDemoSessionToken(cookieStore.get(DEMO_SESSION_COOKIE)?.value);
     if (session) {
+      if (session.jti && session.role === "ADMIN_DEMO") {
+        const { data: tracked } = await admin
+          .from("admin_sessions")
+          .select("revoked_at")
+          .eq("session_jti", session.jti)
+          .maybeSingle();
+        if (tracked?.revoked_at) return null;
+      }
+
       const { data: profile } = await admin
         .from("profiles")
-        .select("id, role, full_name, phone")
+        .select("id, role, full_name, phone, account_status, admin_scope")
         .eq("id", session.uid)
         .maybeSingle();
 
-      // Vai trò trong DB phải khớp vai trò đã ký
-      if (profile && profile.role === session.role) {
+      // Vai trò trong DB phải khớp vai trò đã ký và tài khoản không bị khóa
+      if (profile && profile.role === session.role && profile.account_status !== "LOCKED") {
         return {
           id: profile.id,
           role: profile.role,
           fullName: profile.full_name,
           phone: profile.phone,
+          adminScope: profile.admin_scope ?? (profile.role === "ADMIN_DEMO" ? "OPERATOR" : "NONE"),
+          accountStatus: profile.account_status ?? "ACTIVE",
         };
       }
     }

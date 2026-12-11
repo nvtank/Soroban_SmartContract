@@ -24,8 +24,8 @@ async function writeSessionCookie(token: string | null): Promise<boolean> {
 }
 
 /** Đặt phiên sau khi server đã xác thực người dùng bằng OTP hoặc Passkey. */
-export async function setSessionCookie(userId: string, role: UserRole): Promise<boolean> {
-  return writeSessionCookie(createSessionToken(userId, role));
+export async function setSessionCookie(userId: string, role: UserRole, jti?: string): Promise<boolean> {
+  return writeSessionCookie(createSessionToken(userId, role, Date.now(), jti));
 }
 
 /**

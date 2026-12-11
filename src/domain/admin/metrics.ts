@@ -18,7 +18,7 @@ import { countIn, dailyPoints, dailyStart, dayKey, dayMs, minuteKey, minuteMs } 
 
 type Profile = { role: string; created_at: string; last_active_at: string | null };
 type Status<StatusName extends string> = { status: StatusName };
-type Contract = Status<(typeof CONTRACT_STATUSES)[number]> & { created_at: string };
+type Contract = Status<(typeof CONTRACT_STATUSES)[number]> & { created_at: string; end_date?: string };
 type Deposit = Status<(typeof DEPOSIT_STATUSES)[number]> & { paid_amount: string };
 type Dispute = Status<(typeof DISPUTE_STATUSES)[number]>;
 type Rent = Status<(typeof RENT_STATUSES)[number]> & {
@@ -35,6 +35,11 @@ type Payment = Status<(typeof PAYMENT_STATUSES)[number]> & {
   order_code: string;
   created_at: string;
 };
+type PropertyBrief = { occupancy_status: string };
+type ReconBatchBrief = { id: string; closing_balance: string; created_at: string };
+type ReconItemBrief = { match_status: string; resolution_status: string; amount_diff: string };
+type FeeBrief = { status: string; amount: string };
+type RiskBrief = { status: string; severity: string };
 
 function byStatus<StatusName extends string>(statuses: readonly StatusName[], rows: Status<StatusName>[]) {
   const result = Object.fromEntries(statuses.map((status) => [status, 0])) as Record<StatusName, number>;
@@ -49,62 +54,101 @@ function dailyCount(now: Date, dates: string[]) {
 }
 
 async function overviewRows(db: SupabaseClient, now: Date) {
-  const [profiles, contracts, deposits, disputes, rent, onchain, payments, paymentEvents, logins, recovery] =
-    await Promise.all([
-      readAll<Profile>((from, to) =>
-        db.from("profiles").select("role,created_at,last_active_at").order("id").range(from, to),
-      ),
-      readAll<Contract>((from, to) =>
-        db.from("rental_contracts").select("status,created_at").order("id").range(from, to),
-      ),
-      readAll<Deposit>((from, to) =>
-        db.from("deposits").select("status,paid_amount::text").order("contract_id").range(from, to),
-      ),
-      readAll<Dispute>((from, to) =>
-        db.from("disputes").select("status").order("contract_id").range(from, to),
-      ),
-      readAll<Rent>((from, to) =>
-        db
-          .from("rent_periods")
-          .select("status,amount_due::text,amount_paid::text,late_fee::text")
-          .order("id")
-          .range(from, to),
-      ),
-      readAll<Onchain>((from, to) =>
-        db.from("onchain_txs").select("status,updated_at").order("id").range(from, to),
-      ),
-      readAll<Payment>((from, to) =>
-        db
-          .from("payments")
-          .select(
-            "status,kind,is_simulated,paid_amount::text,expected_amount::text,order_code::text,created_at",
-          )
-          .order("id")
-          .range(from, to),
-      ),
-      readAll<{ order_code: string; created_at: string }>((from, to) =>
-        db
-          .from("payment_events")
-          .select("order_code::text,created_at")
-          .gte("created_at", new Date(now.getTime() - 30 * dayMs).toISOString())
-          .lte("created_at", now.toISOString())
-          .order("created_at", { ascending: false })
-          .order("id")
-          .range(from, to),
-      ),
-      readAll<{ created_at: string }>((from, to) =>
-        db
-          .from("audit_logs")
-          .select("created_at")
-          .eq("action", "LOGIN")
-          .gte("created_at", dailyStart(now))
-          .lte("created_at", now.toISOString())
-          .order("created_at")
-          .order("id")
-          .range(from, to),
-      ),
-      db.from("recovery_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
-    ]);
+  const [
+    profiles,
+    contracts,
+    deposits,
+    disputes,
+    rent,
+    onchain,
+    payments,
+    paymentEvents,
+    logins,
+    recovery,
+    properties,
+    reconBatches,
+    reconItems,
+    fees,
+    risks,
+  ] = await Promise.all([
+    readAll<Profile>((from, to) =>
+      db.from("profiles").select("role,created_at,last_active_at").order("id").range(from, to),
+    ),
+    readAll<Contract>((from, to) =>
+      db.from("rental_contracts").select("status,created_at,end_date").order("id").range(from, to),
+    ),
+    readAll<Deposit>((from, to) =>
+      db.from("deposits").select("status,paid_amount::text").order("contract_id").range(from, to),
+    ),
+    readAll<Dispute>((from, to) =>
+      db.from("disputes").select("status").order("contract_id").range(from, to),
+    ),
+    readAll<Rent>((from, to) =>
+      db
+        .from("rent_periods")
+        .select("status,amount_due::text,amount_paid::text,late_fee::text")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<Onchain>((from, to) =>
+      db.from("onchain_txs").select("status,updated_at").order("id").range(from, to),
+    ),
+    readAll<Payment>((from, to) =>
+      db
+        .from("payments")
+        .select(
+          "status,kind,is_simulated,paid_amount::text,expected_amount::text,order_code::text,created_at",
+        )
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<{ order_code: string; created_at: string }>((from, to) =>
+      db
+        .from("payment_events")
+        .select("order_code::text,created_at")
+        .gte("created_at", new Date(now.getTime() - 30 * dayMs).toISOString())
+        .lte("created_at", now.toISOString())
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<{ created_at: string }>((from, to) =>
+      db
+        .from("audit_logs")
+        .select("created_at")
+        .eq("action", "LOGIN")
+        .gte("created_at", dailyStart(now))
+        .lte("created_at", now.toISOString())
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+    db.from("recovery_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+    readAll<PropertyBrief>((from, to) =>
+      db.from("properties").select("occupancy_status").order("id").range(from, to),
+    ),
+    readAll<ReconBatchBrief>((from, to) =>
+      db
+        .from("bank_statement_batches")
+        .select("id,closing_balance::text,created_at")
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<ReconItemBrief>((from, to) =>
+      db
+        .from("reconciliation_items")
+        .select("match_status,resolution_status,amount_diff::text")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<FeeBrief>((from, to) =>
+      db.from("platform_fee_entries").select("status,amount::text").order("id").range(from, to),
+    ),
+    readAll<RiskBrief>((from, to) =>
+      db.from("risk_alerts").select("status,severity").order("id").range(from, to),
+    ),
+  ]);
   if (recovery.error) throw new ApiError("INTERNAL_ERROR");
   return {
     profiles,
@@ -117,12 +161,32 @@ async function overviewRows(db: SupabaseClient, now: Date) {
     paymentEvents,
     logins,
     pending: recovery.count ?? 0,
+    properties,
+    reconBatches,
+    reconItems,
+    fees,
+    risks,
   };
 }
 
 export async function overview(db: SupabaseClient, now = new Date()): Promise<AdminOverviewDto> {
-  const { profiles, contracts, deposits, disputes, rent, onchain, payments, paymentEvents, logins, pending } =
-    await overviewRows(db, now);
+  const {
+    profiles,
+    contracts,
+    deposits,
+    disputes,
+    rent,
+    onchain,
+    payments,
+    paymentEvents,
+    logins,
+    pending,
+    properties,
+    reconBatches,
+    reconItems,
+    fees,
+    risks,
+  } = await overviewRows(db, now);
   const asOf = now.toISOString();
   const weekStart = new Date(now.getTime() - 7 * dayMs).toISOString();
   const yesterday = new Date(now.getTime() - dayMs).toISOString();
@@ -148,17 +212,66 @@ export async function overview(db: SupabaseClient, now = new Date()): Promise<Ad
   }
   const paymentsAmount = new Map<string, bigint>();
   let collectedLast30d = 0n;
+  let overpaidSurplus = 0n;
   for (const payment of payments) {
+    const paid = BigInt(payment.paid_amount);
+    const expected = BigInt(payment.expected_amount);
+    if (fundedStatuses.has(payment.status) && paid > expected) {
+      overpaidSurplus += paid - expected;
+    }
     const settled = lastPayment.get(payment.order_code) ?? payment.created_at;
     if (!fundedStatuses.has(payment.status) || !within(settled, monthStart, asOf)) continue;
     const date = dayKey(settled);
-    const paid = BigInt(payment.paid_amount);
     paymentsAmount.set(date, (paymentsAmount.get(date) ?? 0n) + paid);
     if (payment.kind === "RENT") {
-      const expected = BigInt(payment.expected_amount);
       collectedLast30d += paid > expected ? expected : paid;
     }
   }
+
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const expiringSoon = contracts.filter((c) => {
+    if (c.status !== "ACTIVE" || !c.end_date) return false;
+    const endMs = Date.parse(`${c.end_date}T00:00:00Z`);
+    if (Number.isNaN(endMs)) return false;
+    const days = Math.ceil((endMs - todayUtcMs) / dayMs);
+    return days >= 0 && days <= 30;
+  }).length;
+
+  const revenueCollected = fees.reduce(
+    (sum, f) => sum + (f.status === "COLLECTED" ? BigInt(f.amount) : 0n),
+    0n,
+  );
+  const revenueReceivable = fees.reduce(
+    (sum, f) => sum + (f.status === "RECEIVABLE" ? BigInt(f.amount) : 0n),
+    0n,
+  );
+
+  const openAlerts = risks.filter((r) => r.status === "OPEN" || r.status === "INVESTIGATING").length;
+  const highCriticalOpen = risks.filter(
+    (r) =>
+      (r.status === "OPEN" || r.status === "INVESTIGATING") &&
+      (r.severity === "HIGH" || r.severity === "CRITICAL"),
+  ).length;
+
+  const pendingDiscrepancies = reconItems.filter(
+    (item) => item.match_status !== "MATCHED" && item.resolution_status === "PENDING",
+  );
+  const unreconciledAmount = pendingDiscrepancies.reduce((sum, item) => {
+    const diff = BigInt(item.amount_diff || "0");
+    return sum + (diff < 0n ? -diff : diff);
+  }, 0n);
+
+  const latestBankBalance = reconBatches[0] ? BigInt(reconBatches[0].closing_balance) : 0n;
+  const recordedEscrow = heldAmount + overpaidSurplus;
+
+  const occupiedProps = properties.length
+    ? properties.filter((p) => p.occupancy_status === "OCCUPIED").length
+    : contracts.filter((c) => c.status === "ACTIVE").length;
+  const vacantProps = properties.length
+    ? properties.filter((p) => p.occupancy_status === "VACANT").length
+    : contracts.filter((c) => c.status !== "ACTIVE").length;
+  const maintenanceProps = properties.filter((p) => p.occupancy_status === "MAINTENANCE").length;
+  const totalProps = properties.length || contracts.length;
 
   const depositCounts = byStatus(DEPOSIT_STATUSES, deposits);
   depositCounts.UNPAID += Math.max(0, contracts.length - deposits.length);
@@ -176,7 +289,11 @@ export async function overview(db: SupabaseClient, now = new Date()): Promise<Ad
           (profile) => profile.last_active_at && within(profile.last_active_at, yesterday, asOf),
         ).length,
       },
-      contracts: { total: contracts.length, byStatus: byStatus(CONTRACT_STATUSES, contracts) },
+      contracts: {
+        total: contracts.length,
+        byStatus: byStatus(CONTRACT_STATUSES, contracts),
+        expiringSoon,
+      },
       deposits: { byStatus: depositCounts, heldAmount: heldAmount.toString() },
       rent: {
         byStatus: byStatus(RENT_STATUSES, rent),
@@ -195,6 +312,30 @@ export async function overview(db: SupabaseClient, now = new Date()): Promise<Ad
         successRate: terminal ? confirmed.length / terminal : 0,
       },
       recovery: { pending },
+      properties: {
+        total: totalProps,
+        occupied: occupiedProps,
+        vacant: vacantProps,
+        maintenance: maintenanceProps,
+      },
+      escrow: {
+        recordedBalance: recordedEscrow.toString(),
+        bankStatementBalance: latestBankBalance.toString(),
+        unreconciledAmount: unreconciledAmount.toString(),
+        refundObligation: recordedEscrow.toString(),
+      },
+      revenue: {
+        collectedTotal: revenueCollected.toString(),
+        receivableTotal: revenueReceivable.toString(),
+      },
+      risk: {
+        openAlerts,
+        highCriticalOpen,
+      },
+      reconciliation: {
+        batches: reconBatches.length,
+        pendingDiscrepancies: pendingDiscrepancies.length,
+      },
     },
     series: {
       newUsers: dailyCount(

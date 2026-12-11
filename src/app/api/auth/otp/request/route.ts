@@ -65,10 +65,11 @@ export const POST = withApi(async (request: Request) => {
 
   // Generate 6-digit OTP code (in DEMO_MODE, fixed or random, but DO NOT log the OTP)
   const isDemo = process.env.DEMO_MODE === "true";
+  const isAdminPhone = phone === "0900000004" || phone === "0900000005";
   const isFixedDemoNumber =
-    phone === "0900000001" || phone === "0900000002" || phone === "0900000003" || phone === "0900000004";
+    phone === "0900000001" || phone === "0900000002" || phone === "0900000003" || isAdminPhone;
   // Tài khoản quản trị demo không bao giờ nhận mã qua đường này (mã là bí mật vận hành, xem verify)
-  if (phone === "0900000004") {
+  if (isAdminPhone) {
     return ok({
       success: true,
       phone,

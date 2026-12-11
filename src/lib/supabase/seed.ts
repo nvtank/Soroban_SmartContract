@@ -48,6 +48,9 @@ export async function seedDemoUsers(admin: SupabaseClient) {
       p_full_name: user.fullName,
       p_role: user.role,
     });
+    if ("adminScope" in user && user.adminScope) {
+      await admin.from("profiles").update({ admin_scope: user.adminScope }).eq("id", user.id);
+    }
     await createCustodyWallet(admin, user.id);
   }
 }

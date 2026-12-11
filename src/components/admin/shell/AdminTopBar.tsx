@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, House, LogOut, Menu, UserRound } from "lucide-react";
+import { ChevronDown, HelpCircle, House, LogOut, Menu, UserRound } from "lucide-react";
 import { logoutServerAction } from "@/components/app/session-actions";
+import { useAdminTour } from "../tour/AdminTourProvider";
 
 const systemTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -35,6 +36,7 @@ function SystemClock() {
 }
 
 export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: () => void }) {
+  const { openTourForCurrentTab, hasUnseenForCurrentTab, currentTabLabel } = useAdminTour();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const menuButtonRef = useRef<HTMLElement>(null);
   const [pending, setPending] = useState(false);
@@ -66,6 +68,7 @@ export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: ()
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
+          data-admin-tour="mobile-nav-trigger"
           aria-label="Mở điều hướng"
           aria-haspopup="dialog"
           aria-controls="admin-nav-drawer"
@@ -77,7 +80,24 @@ export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: ()
         <span className="truncate text-sm font-bold sm:text-base">{title}</span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <button
+          type="button"
+          data-admin-tour="topbar-help"
+          onClick={openTourForCurrentTab}
+          title={`Hướng dẫn từng bước · ${currentTabLabel}`}
+          aria-label={`Hướng dẫn trang ${currentTabLabel}`}
+          className="relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/8 text-xs font-bold text-primary-strong transition-colors hover:border-primary hover:bg-primary/15 sm:h-10 sm:w-auto sm:px-3"
+        >
+          <HelpCircle size={17} aria-hidden="true" />
+          <span className="hidden md:inline">Hướng dẫn</span>
+          {hasUnseenForCurrentTab && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-white bg-amber"
+            />
+          )}
+        </button>
         <Link
           href="/admin/truc-tiep"
           className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2 py-1 text-[11px] leading-tight font-semibold whitespace-nowrap text-primary-strong hover:bg-primary/15 sm:px-3 sm:text-xs"
@@ -85,7 +105,9 @@ export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: ()
           <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
           Trực tiếp
         </Link>
-        <SystemClock />
+        <div className="hidden sm:block">
+          <SystemClock />
+        </div>
         <details
           ref={menuRef}
           className="relative"

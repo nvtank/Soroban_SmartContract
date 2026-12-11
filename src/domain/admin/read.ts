@@ -27,6 +27,10 @@ const listSchema = z.object({
   role: z.string().max(50).optional(),
   sort: z.string().max(50).optional(),
   action: z.string().max(80).optional(),
+  kind: z.string().max(30).optional(),
+  expiring: z.string().max(30).optional(),
+  kyc: z.string().max(30).optional(),
+  accountStatus: z.string().max(30).optional(),
 });
 
 export type AdminQuery = z.output<typeof listSchema>;

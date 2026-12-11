@@ -3,8 +3,20 @@ import { ApiError, ok, parseJson, withApi } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/supabase/session";
 import { assertRateLimit, getClientIp } from "@/lib/supabase/rate-limit";
+import { safeEqual } from "@/lib/demo/auth";
 import { verifyPasskeyAuth } from "@/lib/crypto/passkey";
 import { createStepUpSession } from "@/lib/crypto/step-up";
+
+const STEP_UP_ACTIONS = [
+  "SIGN_CONTRACT",
+  "APPROVE_REFUND",
+  "RESPOND_DEDUCTION",
+  "RESOLVE_DISPUTE",
+  "EXTEND_DUE",
+  "ADMIN_LOCK_USER",
+  "ADMIN_REVOKE_SESSION",
+  "ADMIN_UPDATE_ROLE",
+] as const;
 
 /**
  * Cấp mã xác thực bước hai dùng MỘT LẦN, gắn đúng người dùng và đúng thao tác.
@@ -14,7 +26,7 @@ import { createStepUpSession } from "@/lib/crypto/step-up";
 const StepUpSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("passkey"),
-    action: z.enum(["SIGN_CONTRACT", "APPROVE_REFUND", "RESPOND_DEDUCTION", "RESOLVE_DISPUTE", "EXTEND_DUE"]),
+    action: z.enum(STEP_UP_ACTIONS),
     credential: z.object({
       id: z.string(),
       rawId: z.string().optional(),
@@ -26,8 +38,8 @@ const StepUpSchema = z.discriminatedUnion("method", [
   }),
   z.object({
     method: z.literal("otp"),
-    action: z.enum(["SIGN_CONTRACT", "APPROVE_REFUND", "RESPOND_DEDUCTION", "RESOLVE_DISPUTE", "EXTEND_DUE"]),
-    code: z.string().min(4).max(8),
+    action: z.enum(STEP_UP_ACTIONS),
+    code: z.string().min(4).max(32),
   }),
 ]);
 
@@ -57,7 +69,12 @@ export const POST = withApi(async (request: Request) => {
     if (process.env.DEMO_MODE !== "true") {
       throw new ApiError("FORBIDDEN", undefined, "Chưa cấu hình dịch vụ gửi OTP. Vui lòng dùng Passkey.");
     }
-    if (input.code !== "123456") {
+    const isAdminAction = input.action.startsWith("ADMIN_") || user.role === "ADMIN_DEMO";
+    const adminOtp = process.env.DEMO_ADMIN_OTP ?? "";
+    const validOtp = isAdminAction
+      ? (adminOtp.length >= 8 ? safeEqual(input.code, adminOtp, 8) : input.code === "123456")
+      : input.code === "123456";
+    if (!validOtp) {
       throw new ApiError("FORBIDDEN", undefined, "Mã OTP không đúng.");
     }
   }

@@ -4,11 +4,17 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
+  BadgeDollarSign,
   CreditCard,
+  FileBarChart2,
+  FileSpreadsheet,
   FileText,
   History,
+  Landmark,
   LayoutDashboard,
   Link2,
+  LockKeyhole,
   Settings2,
   ShieldCheck,
   UserRoundCheck,
@@ -25,6 +31,15 @@ const navGroups = [
     ],
   },
   {
+    label: "Tài chính & Rủi ro",
+    items: [
+      { segment: "doi-soat", label: "Đối soát ngân hàng", icon: FileSpreadsheet },
+      { segment: "giam-sat", label: "Giám sát giao dịch", icon: AlertTriangle },
+      { segment: "luu-ky", label: "Tiền lưu ký", icon: Landmark },
+      { segment: "doanh-thu", label: "Doanh thu phí", icon: BadgeDollarSign },
+    ],
+  },
+  {
     label: "Theo dõi",
     items: [
       { segment: "nguoi-dung", label: "Người dùng", icon: UsersRound },
@@ -34,8 +49,10 @@ const navGroups = [
     ],
   },
   {
-    label: "Vận hành",
+    label: "Quản trị & Báo cáo",
     items: [
+      { segment: "bao-cao", label: "Báo cáo", icon: FileBarChart2 },
+      { segment: "bao-mat", label: "Bảo mật & Phiên", icon: LockKeyhole },
       { segment: "nhat-ky", label: "Nhật ký", icon: History },
       { segment: "khoi-phuc", label: "Khôi phục", icon: UserRoundCheck },
       { segment: "he-thong", label: "Hệ thống", icon: Settings2 },
