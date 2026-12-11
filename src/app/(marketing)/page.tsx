@@ -1,3 +1,4 @@
+import { AntigravityBackdrop } from "@/components/auth/AntigravityBackdrop";
 import { Hero } from "@/components/landing/Hero";
 import { Problem } from "@/components/landing/Problem";
 import { Solution } from "@/components/landing/Solution";
@@ -14,13 +15,16 @@ import { Cta } from "@/components/landing/Cta";
 export default function MarketingPage() {
   return (
     <main id="marketing-container" className="relative w-full overflow-x-clip">
-      <Hero />
-      <Problem />
-      <Solution />
-      <Journey />
-      <Proof />
-      <Truth />
-      <Cta />
+      <AntigravityBackdrop surface="landing" />
+      <div className="relative z-10">
+        <Hero />
+        <Problem />
+        <Solution />
+        <Journey />
+        <Proof />
+        <Truth />
+        <Cta />
+      </div>
     </main>
   );
 }

@@ -3,10 +3,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { logoutServerAction } from "@/components/app/session-actions";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 gsap.registerPlugin(useGSAP);
 
@@ -44,7 +45,7 @@ async function authenticate(
 }
 
 const fieldClass =
-  "mt-2 w-full rounded-xl border border-line bg-paper px-4 py-3 text-base text-ink focus:border-primary aria-invalid:border-brick";
+  "mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink/35 hover:border-ink/28 focus:border-primary focus:ring-3 focus:ring-primary/14 focus:outline-none aria-invalid:border-brick";
 
 type DemoAutofillConfig = {
   operatorPhone: string;
@@ -78,7 +79,7 @@ export function AdminLoginForm({
     () => {
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from(cardRef.current, { opacity: 0, y: 16, duration: 0.45, ease: "power2.out" });
+        gsap.from(cardRef.current, { opacity: 0, y: 12, duration: 0.36, ease: "power2.out" });
       });
       return () => media.revert();
     },
@@ -171,157 +172,171 @@ export function AdminLoginForm({
     <section
       ref={cardRef}
       aria-labelledby="admin-login-heading"
-      className="relative w-full max-w-md overflow-hidden rounded-panel border border-line bg-white shadow-soft"
+      className="w-full max-w-[26.5rem] rounded-[24px] border border-ink/[0.09] bg-white/95 p-7 shadow-[0_24px_64px_-28px_rgba(20,33,61,0.16),0_1px_2px_rgba(20,33,61,0.04)] backdrop-blur-md sm:p-9"
     >
-      <div className="h-1.5 bg-linear-to-r from-primary-strong via-primary to-amber" aria-hidden="true" />
-      <div className="p-6 sm:p-9">
-        <div className="mb-6 flex items-center gap-3 text-sm font-semibold text-primary-strong">
-          <span className="grid size-9 place-items-center rounded-xl bg-primary/10">
-            <ShieldCheck size={19} aria-hidden="true" />
-          </span>
-          RentFlow Quản trị
-        </div>
-        <h1 id="admin-login-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">
+      <RentFlowLogo size="md" section="Quản trị" />
+
+      <div className="mt-7">
+        <h1
+          id="admin-login-heading"
+          className="text-[1.625rem] leading-tight font-extrabold tracking-[-0.025em] text-ink"
+        >
           Đăng nhập quản trị
         </h1>
-        {!passwordEnabled && (
-          <p className="mt-2 text-sm leading-relaxed text-ink/70">
-            {enterOtp
-              ? "Nhập mã OTP để xác minh quyền truy cập."
-              : "Xác minh số điện thoại của tài khoản quản trị."}
-          </p>
-        )}
+        <p className="mt-1.5 text-sm leading-relaxed text-ink/55">
+          {passwordEnabled
+            ? "Truy cập bảng điều khiển vận hành và kiểm soát tài chính."
+            : enterOtp
+              ? "Nhập mã OTP để xác minh phiên quản trị."
+              : "Chọn nhanh vai trò quản trị hoặc đăng nhập bằng số điện thoại."}
+        </p>
+      </div>
 
-        {demoQuickEnabled && (
-          <div className="mt-5 space-y-2 rounded-2xl border border-line bg-paper/70 p-3.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-ink/75">Vào nhanh tài khoản quản trị demo</span>
-              <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-bold text-ink">
-                MÔ PHỎNG
-              </span>
-            </div>
-            <div className="grid gap-2">
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => void quickLogin("OPERATOR")}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-primary/30 bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-primary/5 disabled:opacity-60"
-              >
-                <span>
-                  <strong className="block text-sm text-ink">Admin vận hành (OPERATOR)</strong>
-                  <span className="font-mono text-ink/65">0900000004 · toàn quyền xem &amp; xử lý</span>
-                </span>
-                <span className="shrink-0 font-bold text-primary-strong">Vào ngay →</span>
-              </button>
-              <button
-                type="button"
-                disabled={pending}
-                onClick={() => void quickLogin("VIEWER")}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-paper disabled:opacity-60"
-              >
-                <span>
-                  <strong className="block text-sm text-ink">Admin chỉ xem (VIEWER)</strong>
-                  <span className="font-mono text-ink/65">0900000005 · chỉ xem &amp; xuất CSV</span>
-                </span>
-                <span className="shrink-0 font-bold text-ink/75">Vào xem →</span>
-              </button>
-            </div>
+      {demoQuickEnabled && (
+        <div className="mt-6 space-y-2">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void quickLogin("OPERATOR")}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-ink/12 bg-white px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-primary/50 hover:bg-[#F7FBF9] active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          >
+            <span className="min-w-0">
+              <strong className="block text-sm font-semibold text-ink">Admin vận hành</strong>
+              <span className="mt-0.5 block font-mono text-xs text-ink/50">0900000004 · Toàn quyền</span>
+            </span>
+            <ArrowRight
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink/40 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-primary-strong"
+            />
+          </button>
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void quickLogin("VIEWER")}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-ink/12 bg-white px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-ink/30 hover:bg-[#FAF9F5] active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          >
+            <span className="min-w-0">
+              <strong className="block text-sm font-semibold text-ink">Admin chỉ xem</strong>
+              <span className="mt-0.5 block font-mono text-xs text-ink/50">0900000005 · Kiểm toán</span>
+            </span>
+            <ArrowRight
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink/40 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
+            />
+          </button>
+        </div>
+      )}
+
+      {demoQuickEnabled && (
+        <div className="my-6 flex items-center gap-3" aria-hidden="true">
+          <span className="h-px flex-1 bg-ink/8" />
+          <span className="text-[11px] font-medium text-ink/40">hoặc</span>
+          <span className="h-px flex-1 bg-ink/8" />
+        </div>
+      )}
+
+      <form className={demoQuickEnabled ? "" : "mt-7"} method="post" onSubmit={submit} aria-busy={pending}>
+        {passwordEnabled ? (
+          <div className="space-y-4">
+            <label className="block text-xs font-semibold text-ink/75">
+              Tên tài khoản
+              <input
+                name="username"
+                className={fieldClass}
+                placeholder="admin"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={64}
+                required
+                readOnly={pending}
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+            </label>
+            <label className="block text-xs font-semibold text-ink/75">
+              Mật khẩu
+              <input
+                name="password"
+                type="password"
+                placeholder="••••••••"
+                className={fieldClass}
+                autoComplete="current-password"
+                maxLength={128}
+                required
+                readOnly={pending}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+          </div>
+        ) : enterOtp ? (
+          <div>
+            <label htmlFor="admin-otp" className="block text-xs font-semibold text-ink/75">
+              Mã OTP
+            </label>
+            <input
+              ref={otpRef}
+              id="admin-otp"
+              className={`${fieldClass} font-mono tracking-[0.28em]`}
+              type="password"
+              autoComplete="one-time-code"
+              spellCheck={false}
+              aria-describedby={error ? "admin-login-error" : undefined}
+              aria-invalid={Boolean(error)}
+              minLength={6}
+              size={8}
+              maxLength={32}
+              required
+              readOnly={pending}
+              value={code}
+              onChange={(event) => setCode(event.target.value.trim())}
+            />
+          </div>
+        ) : (
+          <div>
+            <label htmlFor="admin-phone" className="block text-xs font-semibold text-ink/75">
+              Số điện thoại
+            </label>
+            <input
+              ref={phoneRef}
+              id="admin-phone"
+              className={`${fieldClass} font-mono tabular-nums`}
+              type="tel"
+              placeholder="0900000004"
+              autoComplete="tel"
+              aria-describedby={error ? "admin-login-error" : undefined}
+              aria-invalid={Boolean(error)}
+              minLength={8}
+              maxLength={15}
+              pattern="[0-9+]{8,15}"
+              required
+              readOnly={pending}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value.trim())}
+            />
           </div>
         )}
 
-        <form className="mt-7" method="post" onSubmit={submit} aria-busy={pending}>
-          {passwordEnabled ? (
-            <div className="space-y-4">
-              <label className="block text-sm font-semibold">
-                Tên tài khoản
-                <input
-                  name="username"
-                  className={fieldClass}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={64}
-                  required
-                  readOnly={pending}
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                />
-              </label>
-              <label className="block text-sm font-semibold">
-                Mật khẩu
-                <input
-                  name="password"
-                  type="password"
-                  className={fieldClass}
-                  autoComplete="current-password"
-                  maxLength={128}
-                  required
-                  readOnly={pending}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
-            </div>
-          ) : enterOtp ? (
-            <>
-              <label htmlFor="admin-otp" className="block text-sm font-semibold">
-                Mã OTP
-              </label>
-              <input
-                ref={otpRef}
-                id="admin-otp"
-                className={`${fieldClass} font-mono tracking-[0.3em]`}
-                type="password"
-                autoComplete="one-time-code"
-                spellCheck={false}
-                aria-describedby={error ? "admin-login-error" : undefined}
-                aria-invalid={Boolean(error)}
-                minLength={6}
-                size={8}
-                maxLength={32}
-                required
-                readOnly={pending}
-                value={code}
-                onChange={(event) => setCode(event.target.value.trim())}
-              />
-            </>
-          ) : (
-            <>
-              <label htmlFor="admin-phone" className="block text-sm font-semibold">
-                Số điện thoại
-              </label>
-              <input
-                ref={phoneRef}
-                id="admin-phone"
-                className={fieldClass}
-                type="tel"
-                autoComplete="tel"
-                aria-describedby={error ? "admin-login-error" : undefined}
-                aria-invalid={Boolean(error)}
-                minLength={8}
-                maxLength={15}
-                pattern="[0-9+]{8,15}"
-                required
-                readOnly={pending}
-                value={phone}
-                onChange={(event) => setPhone(event.target.value.trim())}
-              />
-            </>
-          )}
-          {error && (
-            <p
-              id="admin-login-error"
-              role="alert"
-              className="mt-3 rounded-xl bg-brick/10 px-3 py-2 text-sm text-brick-ink"
-            >
-              {error}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={pending}
-            className="mt-5 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary-strong px-4 py-3 text-sm font-semibold text-white hover:bg-ink disabled:cursor-wait disabled:opacity-70"
+        {error && (
+          <p
+            id="admin-login-error"
+            role="alert"
+            className="mt-3 rounded-xl border border-brick/20 bg-brick/8 px-3.5 py-2.5 text-xs font-medium text-brick-ink"
           >
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={pending}
+          className="group mt-5 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#1e2f54] active:scale-[0.99] disabled:cursor-wait disabled:opacity-65"
+        >
+          <span>
             {pending
               ? "Đang xác minh…"
               : passwordEnabled
@@ -329,24 +344,34 @@ export function AdminLoginForm({
                 : enterOtp
                   ? "Xác nhận đăng nhập"
                   : "Yêu cầu mã OTP"}
-            {!pending && <ArrowRight size={16} aria-hidden="true" />}
-          </button>
-          {enterOtp && (
-            <button
-              type="button"
-              onClick={changePhone}
-              disabled={pending}
-              className="mt-3 w-full cursor-pointer rounded-lg py-2 text-sm font-semibold text-primary-strong hover:bg-primary/5 disabled:opacity-70"
-            >
-              Đổi số điện thoại
-            </button>
+          </span>
+          {!pending && (
+            <ArrowRight
+              size={15}
+              aria-hidden="true"
+              className="transition-transform duration-150 group-hover:translate-x-0.5"
+            />
           )}
-        </form>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center gap-2 rounded-sm text-xs font-semibold text-ink/70 hover:text-primary-strong"
-        >
-          <ArrowLeft size={14} aria-hidden="true" /> Về trang chủ
+        </button>
+
+        {enterOtp && (
+          <button
+            type="button"
+            onClick={changePhone}
+            disabled={pending}
+            className="mt-2.5 w-full cursor-pointer rounded-xl py-2 text-xs font-medium text-ink/60 transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-60"
+          >
+            Đổi số điện thoại
+          </button>
+        )}
+      </form>
+
+      <div className="mt-7 flex items-center justify-between gap-2 border-t border-ink/8 pt-4 text-xs font-medium text-ink/55">
+        <Link href="/" className="inline-flex items-center gap-1.5 transition-colors hover:text-ink">
+          <ArrowLeft size={13} aria-hidden="true" /> Trang chủ
+        </Link>
+        <Link href="/dang-nhap" className="transition-colors hover:text-primary-strong">
+          Cổng Chủ nhà / Người thuê →
         </Link>
       </div>
     </section>

@@ -8,7 +8,9 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
     <div className="paper-grain relative flex min-h-screen flex-col bg-paper text-ink selection:bg-primary/20 selection:text-primary-strong">
       <Navbar />
       <div className="flex-1">{children}</div>
-      <Footer />
+      <div className="relative z-10">
+        <Footer />
+      </div>
     </div>
   );
 }

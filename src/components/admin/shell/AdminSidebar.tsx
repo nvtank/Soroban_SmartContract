@@ -16,11 +16,11 @@ import {
   Link2,
   LockKeyhole,
   Settings2,
-  ShieldCheck,
   UserRoundCheck,
   UsersRound,
 } from "lucide-react";
 import gsap from "gsap";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 const navGroups = [
   {
@@ -68,14 +68,9 @@ export function adminSectionTitle(segment: string | null) {
 
 export function AdminSidebarBrand({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`flex min-w-0 items-center gap-3 ${compact ? "justify-center" : ""}`}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-strong text-white">
-        <ShieldCheck size={21} aria-hidden="true" />
-      </span>
-      <div className={compact ? "sr-only" : "leading-snug"}>
-        <p className="text-sm font-bold tracking-tight">RentFlow</p>
-        <p className="text-xs font-medium text-ink/65">Quản trị</p>
-      </div>
+    <div className={`flex min-w-0 items-center ${compact ? "justify-center" : ""}`}>
+      <RentFlowLogo size="md" markOnly={compact} section={compact ? undefined : "Quản trị"} />
+      {compact && <span className="sr-only">RentFlow Quản trị</span>}
     </div>
   );
 }

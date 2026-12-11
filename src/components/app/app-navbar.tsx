@@ -9,6 +9,7 @@ import { useSession } from "./session-context";
 import { apiClient } from "./api-client";
 import type { NotificationDto } from "@/domain/dto";
 import { popIn, popOut, REDUCED, RollText } from "@/components/layout/island/island-motion";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -220,12 +221,10 @@ export function AppNavbar() {
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/app"
-            className="flex shrink-0 items-center rounded-full py-1.5 pl-2.5 pr-1"
+            className="flex shrink-0 items-center rounded-full py-1.5 pl-2 pr-1"
             aria-label="RentFlow - Bảng điều khiển"
           >
-            <span className="text-[15px] font-extrabold tracking-tight">
-              Rent<span className="text-primary">Flow</span>
-            </span>
+            <RentFlowLogo size="sm" />
           </Link>
           <span
             className={`hidden shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${

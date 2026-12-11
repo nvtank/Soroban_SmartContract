@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { REDUCED, RollText, useMagnetic } from "./island/island-motion";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -244,12 +245,10 @@ function NavbarInner() {
           <Link
             href="/"
             data-island-item
-            className="flex items-center rounded-full py-1.5 pl-3 pr-2.5"
+            className="flex items-center rounded-full py-1.5 pl-2.5 pr-2.5"
             aria-label="RentFlow - Về trang chủ"
           >
-            <span className="text-[15px] font-extrabold tracking-tight">
-              Rent<span className="text-primary">Flow</span>
-            </span>
+            <RentFlowLogo size="sm" />
           </Link>
 
           {/* Tên chương: chỉ hiện khi island thu gọn trên trang chủ */}

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
-import { vi } from "@/i18n/vi";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 export function PageTransitionOverlay() {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -67,21 +67,7 @@ export function PageTransitionOverlay() {
       aria-hidden="true"
     >
       <div ref={logoRef} className="flex flex-col items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-paper shadow-lg">
-          <svg
-            className="h-7 w-7"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M21 2l-2 2m-1-1l-3 3m2 2l-3 3m-2-2l-3 3m2 2l-3 3" />
-            <circle cx="7.5" cy="16.5" r="4.5" />
-          </svg>
-        </div>
-        <span className="font-sans text-xl font-bold tracking-tight">{vi.brand.name}</span>
+        <RentFlowLogo size="lg" inverted />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { vi } from "@/i18n/vi";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
 
 export function Footer() {
   return (
@@ -9,11 +10,11 @@ export function Footer() {
           {/* Logo brand */}
           <Link
             href="/"
-            className="font-sans text-xl font-extrabold text-ink hover:opacity-90 transition-opacity"
+            aria-label="RentFlow - Về trang chủ"
+            className="inline-flex items-center hover:opacity-90 transition-opacity"
             data-cursor-hover="true"
           >
-            <span>Rent</span>
-            <span className="text-primary font-black">Flow</span>
+            <RentFlowLogo size="md" />
           </Link>
 
           {/* 3 - 4 links tối giản */}

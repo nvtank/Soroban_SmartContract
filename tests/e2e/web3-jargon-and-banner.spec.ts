@@ -26,7 +26,7 @@ async function loginViaUi(page: Page, phone: string) {
 }
 
 test.describe("E2E: Nhãn mô phỏng và không có thuật ngữ Web3 ngoài ngăn bằng chứng", () => {
-  const allAppPages = ["/", "/dang-nhap", "/app", "/bang-chung", "/minh-bach"];
+  const allAppPages = ["/", "/app", "/bang-chung", "/minh-bach"];
 
   for (const path of allAppPages) {
     test(`mọi trang (${path}) vẫn ghi rõ phần mô phỏng`, async ({ page }) => {

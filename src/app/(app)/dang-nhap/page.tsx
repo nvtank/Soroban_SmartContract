@@ -3,8 +3,10 @@
 import React, { useState, useEffect, Suspense, useCallback } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 import { useSession } from "@/components/app/session-context";
-import { MockBadge } from "@/components/shared";
+import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
+import { AntigravityBackdrop } from "@/components/auth/AntigravityBackdrop";
 
 function sanitizeInternalPath(url: string | null | undefined): string {
   if (!url) return "/app";
@@ -176,186 +178,215 @@ function LoginContent() {
   };
 
   return (
-    <main className="min-h-screen bg-paper flex flex-col justify-center py-10 px-4 sm:px-6">
-      <div className="mx-auto w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <Link href="/" className="inline-block font-sans text-2xl font-extrabold tracking-tight text-ink">
-            <span>Rent</span>
-            <span className="text-primary font-black">Flow</span>
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+    <main className="relative grid min-h-dvh flex-1 place-items-center overflow-x-clip px-4 py-10 sm:px-6">
+      <AntigravityBackdrop />
+
+      <section className="relative z-10 w-full max-w-[26.5rem] rounded-[24px] border border-ink/[0.09] bg-white/95 p-7 shadow-[0_24px_64px_-28px_rgba(20,33,61,0.16),0_1px_2px_rgba(20,33,61,0.04)] backdrop-blur-md sm:p-9">
+        <Link href="/" aria-label="RentFlow - Về trang chủ" className="inline-flex items-center">
+          <RentFlowLogo size="md" />
+        </Link>
+
+        <div className="mt-7">
+          <h1 className="text-[1.625rem] leading-tight font-extrabold tracking-[-0.025em] text-ink">
             Đăng nhập tài khoản
           </h1>
-          <p className="text-xs sm:text-sm text-ink/65">
-            Chọn nhanh một vai demo hoặc đăng nhập bằng mã OTP mô phỏng.
+          <p className="mt-1.5 text-sm leading-relaxed text-ink/55">
+            Chọn nhanh tài khoản hoặc đăng nhập bằng số điện thoại.
           </p>
         </div>
 
-        <div className="rounded-[2rem] border border-line bg-paper p-6 sm:p-8 shadow-soft space-y-6">
-          {/* Quick Demo Accounts (Primary fast path for demo) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-ink/70">Vào nhanh tài khoản demo</span>
-              <MockBadge label="MÔ PHỎNG" />
+        {/* Lối vào nhanh tài khoản */}
+        <div className="mt-6 space-y-2">
+          <button
+            type="button"
+            onClick={() => handleQuickDemo("landlord")}
+            disabled={loading}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-ink/12 bg-white px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-primary/50 hover:bg-[#F7FBF9] active:scale-[0.99] disabled:opacity-50"
+          >
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-ink">Chủ nhà · Nguyễn Văn An</div>
+              <div className="mt-0.5 font-mono text-xs text-ink/50">0900000001</div>
             </div>
+            <ArrowRight
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink/40 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-primary-strong"
+            />
+          </button>
 
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => handleQuickDemo("landlord")}
-                disabled={loading}
-                className="w-full rounded-2xl border border-line bg-surface/40 px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors hover:bg-surface cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-ink">Chủ nhà · Nguyễn Văn An</div>
-                  <div className="text-xs text-ink/60 font-mono">0900000001</div>
-                </div>
-                <span className="text-xs font-bold text-primary shrink-0">Vào →</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemo("tenant1")}
-                disabled={loading}
-                className="w-full rounded-2xl border border-line bg-surface/40 px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors hover:bg-surface cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-ink">Người thuê 1 · Trần Thị Bình</div>
-                  <div className="text-xs text-ink/60 font-mono">0900000002</div>
-                </div>
-                <span className="text-xs font-bold text-primary shrink-0">Vào →</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickDemo("tenant2")}
-                disabled={loading}
-                className="w-full rounded-2xl border border-line bg-surface/40 px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors hover:bg-surface cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-ink">Người thuê 2 · Lê Văn Cường</div>
-                  <div className="text-xs text-ink/60 font-mono">0900000003</div>
-                </div>
-                <span className="text-xs font-bold text-primary shrink-0">Vào →</span>
-              </button>
+          <button
+            type="button"
+            onClick={() => handleQuickDemo("tenant1")}
+            disabled={loading}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-ink/12 bg-white px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-ink/30 hover:bg-[#FAF9F5] active:scale-[0.99] disabled:opacity-50"
+          >
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-ink">Người thuê 1 · Trần Thị Bình</div>
+              <div className="mt-0.5 font-mono text-xs text-ink/50">0900000002</div>
             </div>
-          </div>
+            <ArrowRight
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink/40 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
+            />
+          </button>
 
-          <div className="border-t border-line pt-5 space-y-4">
-            {/* Role segmented control */}
-            <div className="flex rounded-full border border-line bg-surface p-1 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleTab("LANDLORD");
-                  setPhone("0900000001");
-                  setStep("phone");
-                }}
-                className={`flex-1 rounded-full py-2 transition-colors cursor-pointer ${
-                  role === "LANDLORD" ? "bg-paper font-bold text-ink shadow-xs" : "text-ink/60 hover:text-ink"
-                }`}
-              >
-                Chủ nhà
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleTab("TENANT");
-                  setPhone("0900000002");
-                  setStep("phone");
-                }}
-                className={`flex-1 rounded-full py-2 transition-colors cursor-pointer ${
-                  role === "TENANT" ? "bg-paper font-bold text-ink shadow-xs" : "text-ink/60 hover:text-ink"
-                }`}
-              >
-                Người thuê
-              </button>
+          <button
+            type="button"
+            onClick={() => handleQuickDemo("tenant2")}
+            disabled={loading}
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-ink/12 bg-white px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 hover:border-ink/30 hover:bg-[#FAF9F5] active:scale-[0.99] disabled:opacity-50"
+          >
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold text-ink">Người thuê 2 · Lê Văn Cường</div>
+              <div className="mt-0.5 font-mono text-xs text-ink/50">0900000003</div>
             </div>
-
-            {infoMessage && (
-              <div role="status" className="rounded-2xl border border-primary/25 bg-primary/10 p-3 text-xs font-medium text-primary-strong">
-                {infoMessage}
-              </div>
-            )}
-
-            {error && (
-              <div role="alert" className="rounded-2xl border border-brick/30 bg-brick/10 p-3 text-xs font-medium text-brick-ink">
-                {error}
-              </div>
-            )}
-
-            {step === "phone" ? (
-              <form onSubmit={handleRequestOtp} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-ink/80 mb-1.5">
-                    Số điện thoại
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0900000001"
-                    className="w-full rounded-2xl border border-line bg-surface/35 px-4 py-2.5 font-mono text-base text-ink focus:outline-primary"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full rounded-full bg-ink py-3 text-sm font-bold text-paper transition-colors hover:bg-ink/90 cursor-pointer disabled:opacity-50"
-                >
-                  {loading ? "Đang gửi mã…" : "Nhận mã xác thực OTP"}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-3">
-                <div>
-                  <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-xs font-semibold text-ink/80">
-                      Mã OTP (mô phỏng · 123456)
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setStep("phone")}
-                      className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                    >
-                      Đổi SĐT
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    maxLength={6}
-                    placeholder="123456"
-                    className="w-full rounded-2xl border border-line bg-surface/35 px-4 py-2.5 text-center font-mono text-xl tracking-[0.25em] text-ink focus:outline-primary"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full rounded-full bg-ink py-3 text-sm font-bold text-paper transition-colors hover:bg-ink/90 cursor-pointer disabled:opacity-50"
-                >
-                  {loading ? "Đang xác thực…" : "Xác nhận & Vào ứng dụng"}
-                </button>
-              </form>
-            )}
-          </div>
-
-          <div className="border-t border-line/60 pt-4 text-center">
-            <Link
-              href="/app/khoi-phuc"
-              className="text-xs font-medium text-ink/65 hover:text-primary transition-colors underline"
-            >
-              Khôi phục tài khoản (mô phỏng)
-            </Link>
-          </div>
+            <ArrowRight
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink/40 transition-[transform,color] duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
+            />
+          </button>
         </div>
-      </div>
+
+        <div className="my-6 flex items-center gap-3" aria-hidden="true">
+          <span className="h-px flex-1 bg-ink/8" />
+          <span className="text-[11px] font-medium text-ink/40">hoặc</span>
+          <span className="h-px flex-1 bg-ink/8" />
+        </div>
+
+        <div className="space-y-4">
+          {/* Chọn vai trò */}
+          <div className="grid grid-cols-2 rounded-xl border border-ink/10 bg-[#F6F4EF] p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setRoleTab("LANDLORD");
+                setPhone("0900000001");
+                setStep("phone");
+              }}
+              className={`cursor-pointer rounded-lg py-2 transition-[background-color,color,box-shadow] duration-150 ${
+                role === "LANDLORD"
+                  ? "bg-white font-semibold text-ink shadow-[0_1px_2px_rgba(20,33,61,0.08)]"
+                  : "text-ink/55 hover:text-ink"
+              }`}
+            >
+              Chủ nhà
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRoleTab("TENANT");
+                setPhone("0900000002");
+                setStep("phone");
+              }}
+              className={`cursor-pointer rounded-lg py-2 transition-[background-color,color,box-shadow] duration-150 ${
+                role === "TENANT"
+                  ? "bg-white font-semibold text-ink shadow-[0_1px_2px_rgba(20,33,61,0.08)]"
+                  : "text-ink/55 hover:text-ink"
+              }`}
+            >
+              Người thuê
+            </button>
+          </div>
+
+          {infoMessage && (
+            <div role="status" className="rounded-xl border border-primary/20 bg-primary/8 px-3.5 py-2.5 text-xs font-medium text-primary-strong">
+              {infoMessage}
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="rounded-xl border border-brick/20 bg-brick/8 px-3.5 py-2.5 text-xs font-medium text-brick-ink">
+              {error}
+            </div>
+          )}
+
+          {step === "phone" ? (
+            <form onSubmit={handleRequestOtp} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-ink/75">
+                  Số điện thoại
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0900000001"
+                  className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 font-mono text-[15px] text-ink transition-[border-color,box-shadow] duration-150 hover:border-ink/28 focus:border-primary focus:ring-3 focus:ring-primary/14 focus:outline-none"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#1e2f54] active:scale-[0.99] disabled:opacity-50"
+              >
+                <span>{loading ? "Đang gửi mã…" : "Nhận mã xác thực OTP"}</span>
+                {!loading && (
+                  <ArrowRight
+                    size={15}
+                    aria-hidden="true"
+                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
+                )}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="space-y-3.5">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-ink/75">
+                    Mã OTP
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setStep("phone")}
+                    className="cursor-pointer text-xs font-medium text-primary-strong hover:underline"
+                  >
+                    Đổi SĐT
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  maxLength={6}
+                  placeholder="123456"
+                  className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-center font-mono text-lg tracking-[0.28em] text-ink transition-[border-color,box-shadow] duration-150 hover:border-ink/28 focus:border-primary focus:ring-3 focus:ring-primary/14 focus:outline-none"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#1e2f54] active:scale-[0.99] disabled:opacity-50"
+              >
+                <span>{loading ? "Đang xác thực…" : "Xác nhận & Vào ứng dụng"}</span>
+                {!loading && (
+                  <ArrowRight
+                    size={15}
+                    aria-hidden="true"
+                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
+                )}
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div className="mt-7 flex items-center justify-between gap-2 border-t border-ink/8 pt-4 text-xs font-medium text-ink/55">
+          <Link href="/app/khoi-phuc" className="transition-colors hover:text-ink">
+            Khôi phục tài khoản
+          </Link>
+          <Link href="/admin/dang-nhap" className="transition-colors hover:text-primary-strong">
+            Cổng Quản trị →
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }
