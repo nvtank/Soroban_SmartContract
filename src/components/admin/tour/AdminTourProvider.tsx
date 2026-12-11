@@ -156,8 +156,8 @@ export function AdminTourProvider({ children }: { children: React.ReactNode }) {
   const currentStep = isOpen && steps[stepIndex] ? steps[stepIndex] : null;
 
   const hasUnseenForCurrentTab = useMemo(() => {
-    void seenVersion;
-    if (typeof window === "undefined") return false;
+    // Chờ mount xong (seenVersion > 0) mới đọc localStorage để SSR và lần render đầu trên client khớp nhau, tránh lỗi hydration #418
+    if (seenVersion === 0) return false;
     return !readStorage(tabSeenKey(currentTabId));
   }, [currentTabId, seenVersion]);
 

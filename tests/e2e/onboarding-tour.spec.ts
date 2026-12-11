@@ -153,47 +153,45 @@ test.describe("E2E: Hướng dẫn từng bước cho người mới (Product To
     await expect(popup).toHaveAttribute("data-tour-step", "tenant-dashboard-stats");
   });
 
-  test("người thuê 2 (Lê Văn Cường - Phòng 102 đang hiệu lực): xem trọn vẹn hướng dẫn không bị kẹt bước thiếu", async ({
+  test("người thuê 2 (Lê Văn Cường - Phòng 102 đang hiệu lực): đếm bước liền mạch 1/11..11/11 không nhảy số", async ({
     page,
   }) => {
     await loginViaUi(page, TENANT2);
 
     const popup = page.locator('[data-tour-popup="1"]');
+    const counter = popup.locator('[data-tour-counter="1"]');
     await expect(popup).toBeVisible();
     await expect(popup).toHaveAttribute("data-tour-step", "tenant-dashboard-stats");
 
-    // Bước 2: danh sách hợp đồng
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-list");
+    const expectedFlow = [
+      "tenant-dashboard-stats",
+      "tenant-contract-list",
+      "tenant-open-301",
+      "tenant-contract-status",
+      "tenant-contract-parties",
+      "tenant-tab-deposit",
+      "tenant-tab-rent",
+      "tenant-tab-refund",
+      "tenant-tab-proof",
+      "tenant-onchain-list",
+      "tenant-nav-tour",
+    ] as const;
 
-    // Bước 3: fallback sang hợp đồng hiện có (Phòng 102) thay vì kẹt tìm Phòng 301
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-open-301");
-    await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
+    // Chờ danh sách hợp đồng tải xong để nhận diện trạng thái hợp đồng (11 bước liền mạch)
+    await expect(page.locator('[data-tour="contract-card"]').first()).toBeVisible();
 
-    // Chuyển trang sang chi tiết Phòng 102
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(page).toHaveURL(/\/app\/hop-dong\//);
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-status");
+    for (let i = 0; i < expectedFlow.length; i++) {
+      await expect(popup).toHaveAttribute("data-tour-step", expectedFlow[i]);
+      await expect(counter).toHaveText(`${i + 1}/${expectedFlow.length}`);
+      await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
 
-    // Bước 5: hai bên hợp đồng
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-parties");
+      if (i === expectedFlow.length - 1) {
+        await expect(popup.locator('[data-tour-action="next"]')).toHaveText("Hoàn tất");
+      }
+      await popup.locator('[data-tour-action="next"]').click();
+    }
 
-    // Hợp đồng đã hiệu lực (không có nút ký) -> tự bỏ qua 4 bước ký và nhảy thẳng sang tab Bằng chứng on-chain
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-tab-proof", { timeout: 5000 });
-    await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
-
-    // Bấm Tiếp theo -> mở tab Bằng chứng on-chain -> bảng giao dịch -> nút Hướng dẫn -> Hoàn tất
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-onchain-list");
-    await popup.locator('[data-tour-action="next"]').click();
-    await expect(popup).toHaveAttribute("data-tour-step", "tenant-nav-tour");
-    await expect(popup.locator('[data-tour-action="next"]')).toHaveText("Hoàn tất");
-    await popup.locator('[data-tour-action="next"]').click();
     await expect(popup).toHaveCount(0);
-
     const completed = await page.evaluate(() => window.localStorage.getItem("rentflow.tour.tenant.v1"));
     expect(completed).toBe("completed");
   });

@@ -324,6 +324,7 @@ export default function DashboardPage() {
                     key={c.id}
                     data-tour="contract-card"
                     data-tour-key={roomKey}
+                    data-tour-status={c.status}
                     className="flex flex-col justify-between rounded-[2rem] border border-line bg-paper p-6 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft space-y-5"
                   >
                     <div className="space-y-4">

@@ -19,6 +19,8 @@ export type TourStep = {
   optional?: boolean;
   /** Bộ chọn xác nhận màn hình chứa bước này đã tải xong để tự bỏ qua bước tùy chọn an toàn. */
   skipWhenContainerReady?: string;
+  /** Chỉ hiển thị bước này theo trạng thái hợp đồng để bộ đếm bước luôn liền mạch (không nhảy số). */
+  when?: "pending-sign" | "already-signed";
 };
 
 export type TourRect = {

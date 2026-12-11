@@ -144,7 +144,14 @@ describe("tour state machine & persistence", () => {
     ]) {
       const step = TENANT_TOUR_STEPS.find((s) => s.id === id);
       expect(step?.optional).toBe(true);
+      expect(step?.when).toBe("pending-sign");
       expect(step?.skipWhenContainerReady).toBeTruthy();
+    }
+
+    for (const id of ["tenant-tab-deposit", "tenant-tab-rent", "tenant-tab-refund"]) {
+      const step = TENANT_TOUR_STEPS.find((s) => s.id === id);
+      expect(step?.when).toBe("already-signed");
+      expect(step?.target).toContain("[data-tour=");
     }
   });
 });

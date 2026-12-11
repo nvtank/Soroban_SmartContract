@@ -9,12 +9,16 @@ const artifactDir = process.env.E2E_ADMIN_ARTIFACT_DIR;
 test.use({ viewport: { width: 1440, height: 900 } });
 
 function readAdminOtp() {
+  const fromEnv = process.env.DEMO_ADMIN_OTP?.trim();
+  if (fromEnv && fromEnv.length >= 8 && fromEnv.length <= 32) {
+    return fromEnv;
+  }
   const otp = readFileSync(".env.local", "utf8")
     .match(/^DEMO_ADMIN_OTP=(.*)$/m)?.[1]
     .trim()
     .replace(/^(?:"(.*)"|'(.*)')$/, "$1$2");
   if (!otp || otp.length < 8 || otp.length > 32) {
-    throw new Error("Cần DEMO_ADMIN_OTP từ 8 đến 32 ký tự trong .env.local.");
+    throw new Error("Cần DEMO_ADMIN_OTP từ 8 đến 32 ký tự trong env hoặc .env.local.");
   }
   return otp;
 }

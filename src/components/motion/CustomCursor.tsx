@@ -83,8 +83,16 @@ export function CustomCursor() {
 
   return (
     <>
-      <div ref={followerRef} className="custom-cursor-follower" aria-hidden="true" />
-      <div ref={dotRef} className="custom-cursor-dot" aria-hidden="true" />
+      <div
+        ref={followerRef}
+        className="custom-cursor-follower pointer-events-none fixed top-0 left-0 z-[9999] size-7 rounded-full bg-primary opacity-0"
+        aria-hidden="true"
+      />
+      <div
+        ref={dotRef}
+        className="custom-cursor-dot pointer-events-none fixed top-0 left-0 z-[10000] size-1.5 rounded-full bg-ink opacity-0"
+        aria-hidden="true"
+      />
     </>
   );
 }

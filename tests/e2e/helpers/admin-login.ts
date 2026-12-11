@@ -2,15 +2,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 
-/** Đọc mã OTP bí mật của admin từ .env.local (không in ra log). */
+/** Đọc mã OTP bí mật của admin từ biến môi trường hoặc .env.local (không in ra log). */
 function adminOtp(): string {
+  const fromEnv = process.env.DEMO_ADMIN_OTP?.trim();
+  if (fromEnv && fromEnv.length >= 8) return fromEnv;
   const env = fs.readFileSync(path.resolve(process.cwd(), ".env.local"), "utf8");
   const code =
     env
       .match(/^DEMO_ADMIN_OTP=(.*)$/m)?.[1]
       ?.trim()
       .replace(/^["']|["']$/g, "") ?? "";
-  if (code.length < 8) throw new Error("Cần DEMO_ADMIN_OTP (tối thiểu 8 ký tự) trong .env.local.");
+  if (code.length < 8) throw new Error("Cần DEMO_ADMIN_OTP (tối thiểu 8 ký tự) trong env hoặc .env.local.");
   return code;
 }
 

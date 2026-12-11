@@ -67,6 +67,8 @@ function findVisibleTarget(step: TourStep, currentPathname: string): HTMLElement
   return null;
 }
 
+type TourContractMode = "unknown" | "pending-sign" | "already-signed" | "empty";
+
 function isContainerReady(step: TourStep): boolean {
   if (!step.skipWhenContainerReady) return false;
   const matches = document.querySelectorAll(step.skipWhenContainerReady);
@@ -74,6 +76,34 @@ function isContainerReady(step: TourStep): boolean {
     if (isVisibleElement(el)) return true;
   }
   return false;
+}
+
+function detectContractMode(role: TourRole, currentPathname: string): TourContractMode {
+  if (/^\/app\/hop-dong\//.test(currentPathname)) {
+    const statusEl = document.querySelector('[data-tour="contract-status"]');
+    if (!statusEl || !isVisibleElement(statusEl)) return "unknown";
+    const confirmBtn = document.querySelector('[data-tour="confirm-sign"]');
+    return confirmBtn && isVisibleElement(confirmBtn) ? "pending-sign" : "already-signed";
+  }
+
+  if (/^\/app\/?$/.test(currentPathname)) {
+    const emptyEl = document.querySelector('[data-tour="contract-list-empty"]');
+    if (emptyEl && isVisibleElement(emptyEl)) return "empty";
+
+    const allSteps = getTourSteps(role);
+    const openStep = allSteps.find((s) => s.target.includes('data-tour="contract-open"'));
+    if (!openStep) return "unknown";
+
+    const openBtn = findVisibleTarget(openStep, currentPathname);
+    if (!openBtn) return "unknown";
+
+    const card = openBtn.closest('[data-tour="contract-card"]');
+    const statusAttr = card?.getAttribute("data-tour-status");
+    if (!statusAttr) return "unknown";
+    return statusAttr === "PENDING_CONFIRMATION" ? "pending-sign" : "already-signed";
+  }
+
+  return "unknown";
 }
 
 function getFocusableElements(root: HTMLElement | null): HTMLElement[] {
@@ -137,6 +167,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const [viewport, setViewport] = useState<ViewportSize>({ width: 1366, height: 820 });
   const [hasExternalNavTour, setHasExternalNavTour] = useState(false);
   const [showWaitingCard, setShowWaitingCard] = useState(false);
+  const [contractMode, setContractMode] = useState<TourContractMode>("unknown");
 
   const popupRef = useRef<HTMLDivElement | null>(null);
   const confirmDialogRef = useRef<HTMLDivElement | null>(null);
@@ -147,8 +178,50 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const directionRef = useRef<"next" | "prev">("next");
   const activeUserIdRef = useRef<string | null>(null);
 
-  const steps = useMemo(() => (activeRole ? getTourSteps(activeRole) : []), [activeRole]);
+  const steps = useMemo(() => {
+    if (!activeRole) return [];
+    const all = getTourSteps(activeRole);
+    return all.filter((step) => {
+      if (contractMode === "empty" && step.skipWhenContainerReady?.includes("contract-list-empty")) {
+        return false;
+      }
+      if (step.when === "pending-sign") {
+        return contractMode === "pending-sign" || contractMode === "unknown";
+      }
+      if (step.when === "already-signed") {
+        return contractMode === "already-signed";
+      }
+      return true;
+    });
+  }, [activeRole, contractMode]);
   const currentStep: TourStep | null = active && steps[stepIndex] ? steps[stepIndex] : null;
+
+  // Nhận diện trạng thái hợp đồng để bộ đếm bước luôn liền mạch (1/N → N/N), không nhảy cóc số bước
+  useEffect(() => {
+    if (!active || !activeRole) return;
+    if (stepIndex >= 5 && contractMode !== "unknown") return;
+
+    const syncMode = () => {
+      const detected = detectContractMode(activeRole, window.location.pathname);
+      if (detected !== "unknown") {
+        setContractMode((prev) => (prev === detected ? prev : detected));
+      }
+    };
+
+    const timer = window.setTimeout(syncMode, 0);
+    const observer = new MutationObserver(syncMode);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-tour", "data-tour-key", "data-tour-status"],
+    });
+
+    return () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [active, activeRole, pathname, stepIndex, contractMode]);
 
   // Kiểm tra nút [data-tour="nav-tour"] ngoài nút dự phòng (chỉ chạy 1 lần sau paint, không observer)
   useEffect(() => {
@@ -171,6 +244,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       targetElRef.current = null;
       lastRectRef.current = null;
       setTargetRect(null);
+      setContractMode("unknown");
       setActive(false);
       setStatus("idle");
     },
@@ -188,6 +262,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       lastRectRef.current = null;
       setTargetRect(null);
       setShowWaitingCard(false);
+      setContractMode("unknown");
       setActiveRole(resolved);
       setStepIndex(0);
       setActive(true);
@@ -262,8 +337,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const goToStep = useCallback(
     (nextIdx: number, direction: "next" | "prev" = "next") => {
       if (!activeRole) return;
-      const tourSteps = getTourSteps(activeRole);
-      if (nextIdx >= tourSteps.length) {
+      if (nextIdx >= steps.length) {
         finishTour("completed");
         return;
       }
@@ -278,12 +352,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       setStepIndex(clamped);
       setStatus("waiting");
 
-      const nextStepDef = tourSteps[clamped];
+      const nextStepDef = steps[clamped];
       if (nextStepDef?.route && !nextStepDef.route.test(pathname || "") && nextStepDef.route.test("/app")) {
         router.push("/app");
       }
     },
-    [activeRole, finishTour, pathname, router],
+    [activeRole, steps, finishTour, pathname, router],
   );
 
   const handleAdvance = useCallback(() => {
