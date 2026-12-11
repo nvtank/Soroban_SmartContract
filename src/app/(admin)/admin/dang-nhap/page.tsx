@@ -24,6 +24,7 @@ async function ConfiguredAdminLogin() {
   return (
     <AdminLoginForm
       passwordEnabled={Boolean(demoAdminPasswordConfig())}
+      demoQuickEnabled={process.env.DEMO_MODE === "true"}
       demoAutofill={localDemoAutofillConfig()}
     />
   );

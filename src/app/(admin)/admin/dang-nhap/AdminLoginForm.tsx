@@ -27,7 +27,7 @@ function adminDestination(next: string | null) {
 }
 
 async function authenticate(
-  endpoint: "otp/request" | "otp/verify" | "admin/password",
+  endpoint: "otp/request" | "otp/verify" | "admin/password" | "admin/demo-quick",
   payload: Record<string, string>,
 ) {
   const response = await fetch(`/api/auth/${endpoint}`, {
@@ -54,9 +54,11 @@ type DemoAutofillConfig = {
 
 export function AdminLoginForm({
   passwordEnabled,
+  demoQuickEnabled = false,
   demoAutofill = null,
 }: {
   passwordEnabled: boolean;
+  demoQuickEnabled?: boolean;
   demoAutofill?: DemoAutofillConfig | null;
 }) {
   const searchParams = useSearchParams();
@@ -92,16 +94,14 @@ export function AdminLoginForm({
     requestAnimationFrame(() => phoneRef.current?.focus());
   }
 
-  async function quickLogin(targetPhone: string) {
-    if (!demoAutofill || submittingRef.current) return;
+  async function quickLogin(scope: "OPERATOR" | "VIEWER") {
+    if (!demoQuickEnabled || submittingRef.current) return;
     submittingRef.current = true;
     setError("");
-    setPhone(targetPhone);
-    setCode(demoAutofill.otp);
     setPending(true);
     let redirecting = false;
     try {
-      const result = await authenticate("otp/verify", { phone: targetPhone, code: demoAutofill.otp });
+      const result = await authenticate("admin/demo-quick", { scope });
       if (result?.user?.role !== "ADMIN_DEMO") {
         setError("Tài khoản này không có quyền quản trị");
         await logoutServerAction();
@@ -192,10 +192,10 @@ export function AdminLoginForm({
           </p>
         )}
 
-        {!passwordEnabled && demoAutofill && (
+        {demoQuickEnabled && (
           <div className="mt-5 space-y-2 rounded-2xl border border-line bg-paper/70 p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-ink/75">Vào nhanh bản demo local (tự điền SĐT & OTP)</span>
+              <span className="font-semibold text-ink/75">Vào nhanh tài khoản quản trị demo</span>
               <span className="rounded-full bg-amber/15 px-2 py-0.5 text-[10px] font-bold text-ink">
                 MÔ PHỎNG
               </span>
@@ -204,26 +204,26 @@ export function AdminLoginForm({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => void quickLogin(demoAutofill.operatorPhone)}
+                onClick={() => void quickLogin("OPERATOR")}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-primary/30 bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-primary/5 disabled:opacity-60"
               >
                 <span>
                   <strong className="block text-sm text-ink">Admin vận hành (OPERATOR)</strong>
-                  <span className="font-mono text-ink/65">{demoAutofill.operatorPhone}</span>
+                  <span className="font-mono text-ink/65">0900000004 · toàn quyền xem &amp; xử lý</span>
                 </span>
-                <span className="font-bold text-primary-strong">Vào ngay →</span>
+                <span className="shrink-0 font-bold text-primary-strong">Vào ngay →</span>
               </button>
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => void quickLogin(demoAutofill.viewerPhone)}
+                onClick={() => void quickLogin("VIEWER")}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-white px-3.5 py-2.5 text-left text-xs transition hover:bg-paper disabled:opacity-60"
               >
                 <span>
                   <strong className="block text-sm text-ink">Admin chỉ xem (VIEWER)</strong>
-                  <span className="font-mono text-ink/65">{demoAutofill.viewerPhone}</span>
+                  <span className="font-mono text-ink/65">0900000005 · chỉ xem &amp; xuất CSV</span>
                 </span>
-                <span className="font-bold text-ink/75">Vào xem →</span>
+                <span className="shrink-0 font-bold text-ink/75">Vào xem →</span>
               </button>
             </div>
           </div>
