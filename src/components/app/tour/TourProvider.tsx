@@ -21,7 +21,7 @@ import {
 import { getTourSteps } from "./tours";
 import type { TourRect, TourRole, TourStatus, TourStep, ViewportSize } from "./types";
 
-const TARGET_WAIT_TIMEOUT_MS = 4000;
+const TARGET_WAIT_TIMEOUT_MS = 10000;
 const OPTIONAL_SKIP_GRACE_MS = 350;
 const WAITING_CARD_DELAY_MS = 450;
 
