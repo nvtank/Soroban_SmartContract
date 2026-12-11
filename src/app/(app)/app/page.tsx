@@ -66,6 +66,15 @@ export default function DashboardPage() {
     };
   }, [role]);
 
+  useEffect(() => {
+    const onTourStart = () => {
+      setFilter("ALL");
+      setSearch("");
+    };
+    window.addEventListener("rentflow:tour-start", onTourStart);
+    return () => window.removeEventListener("rentflow:tour-start", onTourStart);
+  }, []);
+
   const filteredContracts = contracts.filter((c) => {
     if (filter === "ACTIVE" && c.status !== "ACTIVE") return false;
     if (filter === "PENDING" && c.status !== "PENDING_CONFIRMATION") return false;
@@ -292,12 +301,14 @@ export default function DashboardPage() {
           ) : error ? (
             <ErrorState message={error} onRetry={loadData} />
           ) : filteredContracts.length === 0 ? (
-            <EmptyState
-              title="Chưa có hợp đồng phù hợp"
-              description="Thử đổi bộ lọc hoặc tạo hợp đồng thuê mới."
-              actionLabel={role === "LANDLORD" ? "Tạo hợp đồng" : undefined}
-              onAction={role === "LANDLORD" ? () => router.push("/app/hop-dong/moi") : undefined}
-            />
+            <div data-tour="contract-list-empty">
+              <EmptyState
+                title="Chưa có hợp đồng phù hợp"
+                description="Thử đổi bộ lọc hoặc tạo hợp đồng thuê mới."
+                actionLabel={role === "LANDLORD" ? "Tạo hợp đồng" : undefined}
+                onAction={role === "LANDLORD" ? () => router.push("/app/hop-dong/moi") : undefined}
+              />
+            </div>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredContracts.map((c) => {

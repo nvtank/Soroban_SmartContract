@@ -21,7 +21,9 @@ import {
 import { getTourSteps } from "./tours";
 import type { TourRect, TourRole, TourStatus, TourStep, ViewportSize } from "./types";
 
-const TARGET_WAIT_TIMEOUT_MS = 8000;
+const TARGET_WAIT_TIMEOUT_MS = 4000;
+const OPTIONAL_SKIP_GRACE_MS = 350;
+const WAITING_CARD_DELAY_MS = 450;
 
 function readElementRect(el: Element): TourRect {
   const r = el.getBoundingClientRect();
@@ -43,7 +45,7 @@ function isVisibleElement(el: Element): el is HTMLElement {
   return style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
 }
 
-function findVisibleTarget(step: TourStep, isMock: boolean, currentPathname: string): HTMLElement | null {
+function findVisibleTarget(step: TourStep, currentPathname: string): HTMLElement | null {
   if (step.route && !step.route.test(currentPathname)) {
     return null;
   }
@@ -53,7 +55,7 @@ function findVisibleTarget(step: TourStep, isMock: boolean, currentPathname: str
     return primary;
   }
 
-  if (isMock && step.fallbackTargets) {
+  if (step.fallbackTargets) {
     for (const sel of step.fallbackTargets) {
       const candidate = document.querySelector(sel);
       if (candidate && isVisibleElement(candidate)) {
@@ -63,6 +65,15 @@ function findVisibleTarget(step: TourStep, isMock: boolean, currentPathname: str
   }
 
   return null;
+}
+
+function isContainerReady(step: TourStep): boolean {
+  if (!step.skipWhenContainerReady) return false;
+  const matches = document.querySelectorAll(step.skipWhenContainerReady);
+  for (const el of matches) {
+    if (isVisibleElement(el)) return true;
+  }
+  return false;
 }
 
 function getFocusableElements(root: HTMLElement | null): HTMLElement[] {
@@ -108,7 +119,7 @@ function getReducedMotionServerSnapshot(): boolean {
 export function TourProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, role, isLoading, isMock } = useSession();
+  const { user, role, isLoading } = useSession();
 
   const tourRole = useMemo(() => mapUserRoleToTourRole(user?.role ?? role), [user?.role, role]);
   const reducedMotion = useSyncExternalStore(
@@ -125,6 +136,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const [targetRect, setTargetRect] = useState<TourRect | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>({ width: 1366, height: 820 });
   const [hasExternalNavTour, setHasExternalNavTour] = useState(false);
+  const [showWaitingCard, setShowWaitingCard] = useState(false);
 
   const popupRef = useRef<HTMLDivElement | null>(null);
   const confirmDialogRef = useRef<HTMLDivElement | null>(null);
@@ -132,6 +144,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const lastRectRef = useRef<TourRect | null>(null);
   const stepAdvanceGuardRef = useRef<string | null>(null);
   const suppressTargetClickRef = useRef(false);
+  const directionRef = useRef<"next" | "prev">("next");
+  const activeUserIdRef = useRef<string | null>(null);
 
   const steps = useMemo(() => (activeRole ? getTourSteps(activeRole) : []), [activeRole]);
   const currentStep: TourStep | null = active && steps[stepIndex] ? steps[stepIndex] : null;
@@ -168,9 +182,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       const resolved = explicitRole ?? tourRole ?? "tenant";
       saveTourProgress(safeSessionStorage(), resolved, 0);
       stepAdvanceGuardRef.current = null;
+      directionRef.current = "next";
+      activeUserIdRef.current = user?.id ?? null;
       targetElRef.current = null;
       lastRectRef.current = null;
       setTargetRect(null);
+      setShowWaitingCard(false);
       setActiveRole(resolved);
       setStepIndex(0);
       setActive(true);
@@ -181,7 +198,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         router.push("/app");
       }
     },
-    [tourRole, pathname, router],
+    [tourRole, user?.id, pathname, router],
   );
 
   // Tự khôi phục tiến độ từ sessionStorage hoặc tự khởi chạy lần đầu vào /app
@@ -189,9 +206,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     if (isLoading || !user || !tourRole) return;
     const timer = window.setTimeout(() => {
       if (active) {
-        // Nếu người dùng đổi vai trong khi tour đang mở -> đóng tour cũ
-        if (activeRole && activeRole !== tourRole) {
+        // Nếu người dùng đổi vai hoặc đổi tài khoản trong khi tour đang mở -> đóng tour cũ
+        const switchedAccount =
+          activeUserIdRef.current !== null && activeUserIdRef.current !== user.id;
+        if ((activeRole && activeRole !== tourRole) || switchedAccount) {
           clearTourProgress(safeSessionStorage());
+          activeUserIdRef.current = null;
           setActive(false);
           setStatus("idle");
         }
@@ -203,6 +223,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         if (saved.role === tourRole) {
           const total = getTourSteps(saved.role).length;
           const clamped = Math.min(saved.stepIndex, Math.max(0, total - 1));
+          activeUserIdRef.current = user.id;
+          directionRef.current = "next";
           setActiveRole(saved.role);
           setStepIndex(clamped);
           setActive(true);
@@ -215,6 +237,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       const isDashboard = pathname === "/app" || pathname === "/app/";
       if (isDashboard && shouldAutoStartTour(tourRole, safeLocalStorage(), safeSessionStorage())) {
         saveTourProgress(safeSessionStorage(), tourRole, 0);
+        activeUserIdRef.current = user.id;
+        directionRef.current = "next";
         setActiveRole(tourRole);
         setStepIndex(0);
         setActive(true);
@@ -236,7 +260,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   }, [startTour]);
 
   const goToStep = useCallback(
-    (nextIdx: number) => {
+    (nextIdx: number, direction: "next" | "prev" = "next") => {
       if (!activeRole) return;
       const tourSteps = getTourSteps(activeRole);
       if (nextIdx >= tourSteps.length) {
@@ -244,11 +268,13 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const clamped = Math.max(0, nextIdx);
+      directionRef.current = direction;
       saveTourProgress(safeSessionStorage(), activeRole, clamped);
       stepAdvanceGuardRef.current = null;
       targetElRef.current = null;
       lastRectRef.current = null;
       setTargetRect(null);
+      setShowWaitingCard(false);
       setStepIndex(clamped);
       setStatus("waiting");
 
@@ -266,14 +292,14 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     if (finished) {
       finishTour("completed");
     } else {
-      goToStep(nextIdx);
+      goToStep(nextIdx, "next");
     }
   }, [activeRole, stepIndex, steps.length, finishTour, goToStep]);
 
   const handlePrev = useCallback(() => {
     const prevIdx = previousStepIndex(stepIndex);
     if (prevIdx !== stepIndex) {
-      goToStep(prevIdx);
+      goToStep(prevIdx, "prev");
     }
   }, [stepIndex, goToStep]);
 
@@ -294,7 +320,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
   const isConfirmExit = status === "confirm-exit";
 
-  // Chờ phần tử đích xuất hiện bằng MutationObserver (tối đa 8 giây) và gắn theo dõi vị trí + click
+  // Chờ phần tử đích xuất hiện bằng MutationObserver và gắn theo dõi vị trí + click
   useEffect(() => {
     if (!active || !currentStep || isConfirmExit) return;
 
@@ -303,8 +329,25 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     let resizeObserver: ResizeObserver | null = null;
     let mutationObserver: MutationObserver | null = null;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let optionalSkipTimer: ReturnType<typeof setTimeout> | null = null;
+    let waitingCardTimer: ReturnType<typeof setTimeout> | null = null;
     let attachedTarget: HTMLElement | null = null;
     let scrollResizeAttached = false;
+
+    const clearTimers = () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (optionalSkipTimer) {
+        clearTimeout(optionalSkipTimer);
+        optionalSkipTimer = null;
+      }
+      if (waitingCardTimer) {
+        clearTimeout(waitingCardTimer);
+        waitingCardTimer = null;
+      }
+    };
 
     const updateMeasurement = () => {
       if (cancelled) return;
@@ -348,10 +391,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         mutationObserver.disconnect();
         mutationObserver = null;
       }
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-        timeoutId = null;
-      }
+      clearTimers();
+      setShowWaitingCard(false);
 
       attachedTarget = el;
       targetElRef.current = el;
@@ -393,7 +434,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     };
 
     const tryFind = (): boolean => {
-      const found = findVisibleTarget(currentStep, isMock, window.location.pathname);
+      const found = findVisibleTarget(currentStep, window.location.pathname);
       if (found) {
         bindTarget(found);
         return true;
@@ -401,14 +442,61 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       return false;
     };
 
+    const skipOptionalStep = () => {
+      if (cancelled || targetElRef.current) return;
+      if (tryFind()) return;
+      if (!isContainerReady(currentStep)) return;
+
+      const dir = directionRef.current;
+      const delta = dir === "prev" ? -1 : 1;
+      const curPath = window.location.pathname;
+      let idx = stepIndex + delta;
+
+      while (idx >= 0 && idx < steps.length) {
+        const candidate = steps[idx];
+        if (findVisibleTarget(candidate, curPath)) {
+          goToStep(idx, dir);
+          return;
+        }
+        if (!candidate.optional || !isContainerReady(candidate)) {
+          goToStep(idx, dir);
+          return;
+        }
+        idx += delta;
+      }
+
+      if (idx >= steps.length) {
+        finishTour("completed");
+      } else {
+        goToStep(0, "next");
+      }
+    };
+
+    const scheduleOptionalSkipIfReady = () => {
+      if (cancelled || targetElRef.current || optionalSkipTimer !== null) return;
+      if (!currentStep.optional || !currentStep.skipWhenContainerReady) return;
+      if (!isContainerReady(currentStep)) return;
+      optionalSkipTimer = setTimeout(skipOptionalStep, OPTIONAL_SKIP_GRACE_MS);
+    };
+
     const startTimer = window.setTimeout(() => {
       if (cancelled) return;
       if (!tryFind()) {
         setStatus("waiting");
+        waitingCardTimer = setTimeout(() => {
+          if (!cancelled && !targetElRef.current) {
+            setShowWaitingCard(true);
+          }
+        }, WAITING_CARD_DELAY_MS);
+
+        scheduleOptionalSkipIfReady();
+
         mutationObserver = new MutationObserver(() => {
           if (tryFind()) {
             mutationObserver?.disconnect();
             mutationObserver = null;
+          } else {
+            scheduleOptionalSkipIfReady();
           }
         });
         mutationObserver.observe(document.body, {
@@ -422,6 +510,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
           if (!cancelled && !targetElRef.current) {
             mutationObserver?.disconnect();
             mutationObserver = null;
+            setShowWaitingCard(false);
             setStatus("missing");
           }
         }, TARGET_WAIT_TIMEOUT_MS);
@@ -432,7 +521,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       window.clearTimeout(startTimer);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (timeoutId) clearTimeout(timeoutId);
+      clearTimers();
       if (mutationObserver) mutationObserver.disconnect();
       if (resizeObserver) resizeObserver.disconnect();
       if (attachedTarget && currentStep.mode === "click") {
@@ -443,7 +532,18 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         window.removeEventListener("resize", scheduleMeasure);
       }
     };
-  }, [active, currentStep, pathname, isMock, reducedMotion, isConfirmExit, handleAdvance]);
+  }, [
+    active,
+    currentStep,
+    stepIndex,
+    steps,
+    pathname,
+    reducedMotion,
+    isConfirmExit,
+    handleAdvance,
+    goToStep,
+    finishTour,
+  ]);
 
   // Xử lý bàn phím: Esc hỏi xác nhận kết thúc; Tab chỉ đi vòng giữa phần tử đích và popup
   useEffect(() => {
@@ -539,6 +639,25 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
               onPrev={handlePrev}
               onSkip={() => finishTour("skipped")}
             />
+          )}
+
+          {status === "waiting" && showWaitingCard && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-tour-popup="waiting"
+              className="fixed top-1/2 left-1/2 z-[9995] w-[300px] max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-paper p-5 text-center shadow-soft space-y-3"
+            >
+              <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+              <p className="text-xs font-semibold text-ink/75">Đang tải bước hướng dẫn…</p>
+              <button
+                type="button"
+                onClick={() => finishTour("skipped")}
+                className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface cursor-pointer"
+              >
+                Đóng hướng dẫn
+              </button>
+            </div>
           )}
 
           {status === "missing" && (

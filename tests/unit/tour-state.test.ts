@@ -128,4 +128,23 @@ describe("tour state machine & persistence", () => {
       }
     }
   });
+
+  it("provides generic contract fallback and optional signing steps for all tenant accounts", () => {
+    const openTenantStep = TENANT_TOUR_STEPS.find((s) => s.id === "tenant-open-301");
+    expect(openTenantStep?.fallbackTargets).toContain('[data-tour="contract-card"] [data-tour="contract-open"]');
+
+    const openLandlordStep = LANDLORD_TOUR_STEPS.find((s) => s.id === "landlord-open-402");
+    expect(openLandlordStep?.fallbackTargets).toContain('[data-tour="contract-card"] [data-tour="contract-open"]');
+
+    for (const id of [
+      "tenant-confirm-sign",
+      "tenant-stepup-otp-tab",
+      "tenant-stepup-otp-input",
+      "tenant-stepup-submit",
+    ]) {
+      const step = TENANT_TOUR_STEPS.find((s) => s.id === id);
+      expect(step?.optional).toBe(true);
+      expect(step?.skipWhenContainerReady).toBeTruthy();
+    }
+  });
 });

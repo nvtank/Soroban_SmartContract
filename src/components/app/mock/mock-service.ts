@@ -295,7 +295,7 @@ class MockService {
 
     const businessAmount = kind === "DEPOSIT" ? contract.depositAmount : contract.rentAmount;
     // Demo payment amount is scaled down for Ideathon testing
-    const expectedAmount = "10000";
+    const expectedAmount = "8000";
 
     const payment: PaymentDto = {
       id: `pay-${Date.now()}`,
@@ -308,7 +308,7 @@ class MockService {
       provider: "PAYOS",
       status: "PENDING",
       isSimulated: true,
-      qrData: `00020101021238540010A0000007270124mock_vietqr_rentflow_${contractId}_${Date.now()}53037045405100005802VN62240820Thanh toan RentFlow6304`,
+      qrData: `00020101021238540010A0000007270124mock_vietqr_rentflow_${contractId}_${Date.now()}5303704540480005802VN62240820Thanh toan RentFlow6304`,
       checkoutUrl: `https://payos.demo/checkout/mock-${contractId}`,
     };
 
@@ -381,7 +381,7 @@ class MockService {
         }
       }
     } else if (outcome === "UNDERPAID") {
-      payment.paidAmount = "5000"; // Nộp thiếu 50%
+      payment.paidAmount = "4000"; // Nộp thiếu 50%
       if (payment.kind === "RENT" && payment.periodNo) {
         const period = contract.rentPeriods.find((p) => p.periodNo === payment.periodNo);
         if (period) {
@@ -390,7 +390,7 @@ class MockService {
         }
       }
     } else if (outcome === "OVERPAID") {
-      payment.paidAmount = "15000"; // Nộp thừa
+      payment.paidAmount = "12000"; // Nộp thừa
     }
 
     this.persist();

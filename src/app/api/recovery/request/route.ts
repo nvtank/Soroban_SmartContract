@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withApi, parseJson, ok, ApiError } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { assertRateLimit, getClientIp } from "@/lib/supabase/rate-limit";
+import { getOptionalUser } from "@/lib/supabase/session";
 
 const RecoveryRequestSchema = z.object({
   phone: z.string().min(8).max(15).regex(/^[0-9+]+$/),
@@ -13,6 +14,21 @@ export const POST = withApi(async (request: Request) => {
   const phone = body.phone.trim();
   const admin = createAdminSupabase();
   const clientIp = getClientIp(request);
+
+  // Nếu người dùng đã đăng nhập (Chủ nhà / Người thuê), chỉ được yêu cầu khôi phục đúng SĐT của chính mình
+  const sessionUser = await getOptionalUser();
+  if (
+    sessionUser &&
+    sessionUser.role !== "ADMIN_DEMO" &&
+    sessionUser.phone &&
+    sessionUser.phone.trim() !== phone
+  ) {
+    throw new ApiError(
+      "FORBIDDEN",
+      undefined,
+      "Số điện thoại không khớp với tài khoản đang đăng nhập. Vui lòng sử dụng đúng số điện thoại của bạn.",
+    );
+  }
 
   // Rate limiting for account recovery requests
   await assertRateLimit(admin, `rec:req:phone:${phone}`, 3, 600, "Bạn đã gửi quá nhiều yêu cầu khôi phục. Vui lòng thử lại sau 10 phút.");

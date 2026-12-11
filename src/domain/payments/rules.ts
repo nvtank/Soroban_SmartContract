@@ -91,40 +91,58 @@ export function computePaymentRefHash(
 }
 
 /**
- * Mức tiền tối thiểu thử nghiệm mặc định cho payOS (2.000 VNĐ).
+ * Mức tiền thử nghiệm mặc định cho thanh toán mô phỏng RentFlow (8.000 VNĐ).
  *
- * XÁC MINH TỪ TÀI LIỆU CHÍNH THỨC (TASK mục 7):
- * - Nguồn: payOS API Documentation (https://payos.vn/docs/) mục API Tạo link thanh toán (`POST /v2/payment-requests`).
- * - Trường `amount` yêu cầu kiểu số nguyên dương (`integer`) tính bằng VNĐ.
- * - Mặc dù payOS không giới hạn cứng cận dưới, thực tế các ứng dụng ngân hàng thương mại
- *   và mạng lưới chuyển mạch tài chính NAPAS 24/7 (VietQR) áp dụng mức giao dịch tối thiểu
- *   phổ biến từ 1.000 đến 2.000 VNĐ để phòng chống spam vi mô và phí giao dịch.
- * - Các bộ SDK mẫu của payOS đều sử dụng `amount = 2000` (2.000 VNĐ).
- * - Mức 2.000 VNĐ đảm bảo 100% ứng dụng ngân hàng Việt Nam quét VietQR có thể chuyển khoản thành công.
+ * - Các ứng dụng ngân hàng thương mại và NAPAS 24/7 (VietQR) hỗ trợ tối thiểu 2.000 VNĐ,
+ *   và cấu hình demo RentFlow thống nhất mức thu thử nghiệm 8.000 VNĐ cho luồng mô phỏng.
  */
-export const DEFAULT_DEMO_PAYMENT_AMOUNT = BigInt(2000);
+export const DEFAULT_DEMO_PAYMENT_AMOUNT = BigInt(8000);
+
+const LEGACY_SIMULATED_DEMO_AMOUNT = BigInt(2000);
+
+function parsePositiveBigInt(raw: string | number | bigint | undefined | null): bigint | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  try {
+    const parsed = BigInt(raw);
+    return parsed > BigInt(0) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Tính expected_amount thực thu qua cổng thanh toán:
  * - Theo CONTRACTS mục 3: payments.expected_amount là số thực thu qua cổng.
- * - Ở chế độ demo payOS / Simulated: dùng DEMO_PAYMENT_AMOUNT (mặc định 2.000 VNĐ).
- * - Nếu không có DEMO_PAYMENT_AMOUNT: dùng business_amount theo hợp đồng.
+ * - Khi caller truyền rõ `demoAmountEnv`: tôn trọng giá trị truyền vào (rỗng -> businessAmount).
+ * - Ở chế độ thanh toán mô phỏng (`SIMULATED`): ưu tiên `SIMULATED_PAYMENT_AMOUNT`,
+ *   nếu không có thì dùng `DEMO_PAYMENT_AMOUNT` (nâng mức cũ 2.000 VNĐ lên mặc định 8.000 VNĐ).
+ * - Ở chế độ `PAYOS`: dùng `DEMO_PAYMENT_AMOUNT` nếu có, ngược lại dùng `businessAmount`.
  */
 export function getExpectedPaymentAmount(
   businessAmount: bigint,
   provider: PaymentProvider,
   demoAmountEnv?: string | number | bigint,
 ): bigint {
-  const rawDemo = demoAmountEnv !== undefined ? demoAmountEnv : process.env.DEMO_PAYMENT_AMOUNT;
-  if (rawDemo !== undefined && rawDemo !== null && rawDemo !== "") {
-    try {
-      const parsed = BigInt(rawDemo);
-      if (parsed > BigInt(0)) {
-        return parsed;
-      }
-    } catch {
-      // Bỏ qua giá trị env không hợp lệ
+  if (demoAmountEnv !== undefined) {
+    const explicit = parsePositiveBigInt(demoAmountEnv);
+    return explicit ?? businessAmount;
+  }
+
+  if (provider === "SIMULATED") {
+    const simulatedOverride = parsePositiveBigInt(process.env.SIMULATED_PAYMENT_AMOUNT);
+    if (simulatedOverride !== null) {
+      return simulatedOverride;
     }
+    const envDemo = parsePositiveBigInt(process.env.DEMO_PAYMENT_AMOUNT);
+    if (envDemo !== null) {
+      return envDemo === LEGACY_SIMULATED_DEMO_AMOUNT ? DEFAULT_DEMO_PAYMENT_AMOUNT : envDemo;
+    }
+    return DEFAULT_DEMO_PAYMENT_AMOUNT;
+  }
+
+  const envDemo = parsePositiveBigInt(process.env.DEMO_PAYMENT_AMOUNT);
+  if (envDemo !== null) {
+    return envDemo;
   }
 
   return businessAmount;

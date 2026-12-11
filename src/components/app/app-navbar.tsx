@@ -10,6 +10,7 @@ import { apiClient } from "./api-client";
 import type { NotificationDto } from "@/domain/dto";
 import { popIn, popOut, REDUCED, RollText } from "@/components/layout/island/island-motion";
 import { RentFlowLogo } from "@/components/shared/RentFlowLogo";
+import { mapUserRoleToTourRole, saveTourProgress } from "@/components/app/tour/state";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -162,6 +163,14 @@ export function AppNavbar() {
   };
 
   const handleTourStart = () => {
+    if (!pathname.startsWith("/app")) {
+      const tourRole = mapUserRoleToTourRole(user?.role ?? role);
+      if (tourRole && typeof window !== "undefined") {
+        saveTourProgress(window.sessionStorage, tourRole, 0);
+      }
+      router.push(user ? "/app" : "/dang-nhap");
+      return;
+    }
     window.dispatchEvent(new CustomEvent("rentflow:tour-start"));
   };
 

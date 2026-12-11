@@ -7,12 +7,38 @@ import { useSession } from "@/components/app/session-context";
 import { apiClient } from "@/components/app/api-client";
 import { MockBadge } from "@/components/shared";
 
+import type { SessionUser, UserRole } from "@/domain/dto";
+
 type RecoveryStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
 
+function cleanAccountName(name: string | null | undefined): string {
+  if (!name) return "Tài khoản hiện tại";
+  return name.replace(/\s*\([^)]*\)\s*/g, "").trim() || "Tài khoản hiện tại";
+}
+
 export default function AccountRecoveryPage() {
-  const { role } = useSession();
+  const { user, role, isLoading: sessionLoading } = useSession();
+  return (
+    <RecoveryWizard
+      key={user?.id ?? "guest"}
+      user={user}
+      role={role}
+      sessionLoading={sessionLoading}
+    />
+  );
+}
+
+function RecoveryWizard({
+  user,
+  role,
+  sessionLoading,
+}: {
+  user: SessionUser | null;
+  role: UserRole;
+  sessionLoading: boolean;
+}) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [phone, setPhone] = useState("0900000002");
+  const [phone, setPhone] = useState(user?.phone ?? "");
   const [otp, setOtp] = useState("123456");
   const [requestId, setRequestId] = useState<string | null>(null);
   const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatus>("PENDING");
@@ -219,13 +245,23 @@ export default function AccountRecoveryPage() {
                 </p>
               </div>
 
+              {user?.phone && (
+                <div className="rounded-2xl border border-line bg-surface/40 px-4 py-3 text-xs text-ink/75 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Tài khoản đang đăng nhập:{" "}
+                    <strong className="font-bold text-ink">{cleanAccountName(user.fullName)}</strong>
+                  </span>
+                  <span className="font-mono font-semibold text-primary-strong">{user.phone}</span>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-ink/80">Số điện thoại</label>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0900000002"
+                  placeholder={user?.phone || "Nhập số điện thoại tài khoản"}
                   className="w-full rounded-2xl border border-line bg-surface/35 px-4 py-2.5 font-mono text-base text-ink focus:outline-primary"
                   required
                 />
@@ -233,7 +269,7 @@ export default function AccountRecoveryPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || sessionLoading || !phone.trim()}
                 className="w-full rounded-full bg-ink py-3 text-sm font-bold text-paper hover:bg-ink/90 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Đang gửi…" : "Gửi mã xác thực OTP"}

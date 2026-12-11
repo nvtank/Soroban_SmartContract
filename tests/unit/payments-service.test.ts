@@ -41,7 +41,7 @@ describe("Payment Service - createDepositPayment & createRentPayment", () => {
   });
 
   it("tạo thanh toán cọc thành công với business_amount và expected_amount tách biệt", async () => {
-    process.env.DEMO_PAYMENT_AMOUNT = "2000";
+    process.env.DEMO_PAYMENT_AMOUNT = "8000";
     process.env.PAYMENT_MODE = "simulated";
 
     const payment = await createDepositPayment(
@@ -57,7 +57,7 @@ describe("Payment Service - createDepositPayment & createRentPayment", () => {
     expect(payment.contractId).toBe("contract-1");
     expect(payment.kind).toBe("DEPOSIT");
     expect(payment.businessAmount).toBe("5000000");
-    expect(payment.expectedAmount).toBe("2000");
+    expect(payment.expectedAmount).toBe("8000");
     expect(payment.paidAmount).toBe("0");
     expect(payment.status).toBe("PENDING");
     expect(payment.isSimulated).toBe(true);
@@ -112,7 +112,7 @@ describe("Payment Service - createDepositPayment & createRentPayment", () => {
   });
 
   it("tạo thanh toán tiền thuê thành công, tính gộp nợ gốc và phí trễ vào business_amount", async () => {
-    process.env.DEMO_PAYMENT_AMOUNT = "2000";
+    process.env.DEMO_PAYMENT_AMOUNT = "8000";
 
     const payment = await createRentPayment(
       {
@@ -127,7 +127,7 @@ describe("Payment Service - createDepositPayment & createRentPayment", () => {
     expect(payment.kind).toBe("RENT");
     expect(payment.periodNo).toBe(1);
     expect(payment.businessAmount).toBe("4080000");
-    expect(payment.expectedAmount).toBe("2000");
+    expect(payment.expectedAmount).toBe("8000");
     expect(payment.status).toBe("PENDING");
   });
 
@@ -205,6 +205,41 @@ describe("Payment Service - createDepositPayment & createRentPayment", () => {
     // Không sinh orderCode mới, tái sử dụng payment đang PENDING
     expect(payment2.id).toBe(payment1.id);
     expect(payment2.expectedAmount).toBe(payment1.expectedAmount);
+  });
+
+  it("tự cập nhật payment SIMULATED đang PENDING chưa trả từ mức cũ 2000 lên 8000 khi mở lại", async () => {
+    process.env.DEMO_PAYMENT_AMOUNT = "8000";
+    process.env.PAYMENT_MODE = "simulated";
+
+    const stalePending = await repo.createPayment({
+      id: "stale-sim-2000",
+      contract_id: "contract-1",
+      kind: "DEPOSIT",
+      period_no: null,
+      business_amount: BigInt(5000000),
+      expected_amount: BigInt(2000),
+      paid_amount: BigInt(0),
+      provider: "SIMULATED",
+      order_code: BigInt(888001),
+      status: "PENDING",
+      qr_data: "MOCK_VIETQR:DEPOSIT:888001:2000",
+      checkout_url: null,
+      is_simulated: true,
+      payment_ref_salt: "salt-stale",
+    });
+
+    const refreshed = await createDepositPayment(
+      {
+        contractId: "contract-1",
+        user: { id: "tenant-1", role: "TENANT", fullName: "Nguyễn Văn A", phone: "0901234567" },
+        provider: "SIMULATED",
+      },
+      { repo },
+    );
+
+    expect(refreshed.id).toBe(stalePending.id);
+    expect(refreshed.expectedAmount).toBe("8000");
+    expect(refreshed.qrData).toContain(":8000");
   });
 
 });

@@ -76,6 +76,20 @@ export async function createDepositPayment(
   // Kiểm tra tạo trùng khi đang có payment PENDING (TASK mục 6)
   const existingPending = await repo.getPendingPayment(contract.id, "DEPOSIT");
   if (existingPending) {
+    if (
+      existingPending.provider === "SIMULATED" &&
+      existingPending.is_simulated &&
+      existingPending.paid_amount === BigInt(0)
+    ) {
+      const targetExpected = getExpectedPaymentAmount(existingPending.business_amount, "SIMULATED");
+      if (existingPending.expected_amount !== targetExpected) {
+        const refreshed = await repo.updatePayment(existingPending.id, {
+          expected_amount: targetExpected,
+          qr_data: `MOCK_VIETQR:DEPOSIT:${existingPending.order_code}:${targetExpected}`,
+        });
+        return paymentRowToDto(refreshed);
+      }
+    }
     return paymentRowToDto(existingPending);
   }
 
@@ -191,6 +205,20 @@ export async function createRentPayment(
   // Kiểm tra tạo trùng khi đang có payment PENDING (TASK mục 6)
   const existingPending = await repo.getPendingPayment(contract.id, "RENT", input.periodNo);
   if (existingPending) {
+    if (
+      existingPending.provider === "SIMULATED" &&
+      existingPending.is_simulated &&
+      existingPending.paid_amount === BigInt(0)
+    ) {
+      const targetExpected = getExpectedPaymentAmount(existingPending.business_amount, "SIMULATED");
+      if (existingPending.expected_amount !== targetExpected) {
+        const refreshed = await repo.updatePayment(existingPending.id, {
+          expected_amount: targetExpected,
+          qr_data: `MOCK_VIETQR:RENT:${existingPending.order_code}:${targetExpected}`,
+        });
+        return paymentRowToDto(refreshed);
+      }
+    }
     return paymentRowToDto(existingPending);
   }
 

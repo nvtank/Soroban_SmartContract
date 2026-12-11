@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyPayment,
   computePaymentRefHash,
+  DEFAULT_DEMO_PAYMENT_AMOUNT,
   formatPaymentDescription,
   generateOrderCode,
   generatePaymentRefSalt,
@@ -94,7 +95,11 @@ describe("generatePaymentRefSalt & computePaymentRefHash", () => {
 });
 
 describe("getExpectedPaymentAmount", () => {
-  it("sử dụng DEMO_PAYMENT_AMOUNT khi được cấu hình", () => {
+  it("mức mặc định thanh toán mô phỏng là 8.000 VNĐ", () => {
+    expect(DEFAULT_DEMO_PAYMENT_AMOUNT).toBe(BigInt(8000));
+  });
+
+  it("sử dụng DEMO_PAYMENT_AMOUNT khi được cấu hình trực tiếp", () => {
     const expected = getExpectedPaymentAmount(BigInt(5000000), "PAYOS", "2000");
     expect(expected).toBe(BigInt(2000));
   });
@@ -102,6 +107,30 @@ describe("getExpectedPaymentAmount", () => {
   it("fallback sang business_amount khi DEMO_PAYMENT_AMOUNT rỗng", () => {
     const expected = getExpectedPaymentAmount(BigInt(5000000), "SIMULATED", "");
     expect(expected).toBe(BigInt(5000000));
+  });
+
+  it("thanh toán SIMULATED dùng mặc định 8.000 VNĐ kể cả khi env đang là 2000 hoặc chưa cấu hình", () => {
+    const prevDemo = process.env.DEMO_PAYMENT_AMOUNT;
+    const prevSim = process.env.SIMULATED_PAYMENT_AMOUNT;
+    try {
+      delete process.env.SIMULATED_PAYMENT_AMOUNT;
+      delete process.env.DEMO_PAYMENT_AMOUNT;
+      expect(getExpectedPaymentAmount(BigInt(5000000), "SIMULATED")).toBe(BigInt(8000));
+
+      process.env.DEMO_PAYMENT_AMOUNT = "2000";
+      expect(getExpectedPaymentAmount(BigInt(5000000), "SIMULATED")).toBe(BigInt(8000));
+
+      process.env.DEMO_PAYMENT_AMOUNT = "8000";
+      expect(getExpectedPaymentAmount(BigInt(5000000), "SIMULATED")).toBe(BigInt(8000));
+
+      process.env.SIMULATED_PAYMENT_AMOUNT = "12000";
+      expect(getExpectedPaymentAmount(BigInt(5000000), "SIMULATED")).toBe(BigInt(12000));
+    } finally {
+      if (prevDemo === undefined) delete process.env.DEMO_PAYMENT_AMOUNT;
+      else process.env.DEMO_PAYMENT_AMOUNT = prevDemo;
+      if (prevSim === undefined) delete process.env.SIMULATED_PAYMENT_AMOUNT;
+      else process.env.SIMULATED_PAYMENT_AMOUNT = prevSim;
+    }
   });
 });
 

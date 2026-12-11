@@ -40,14 +40,20 @@ test.describe("E2E: Thanh toán thiếu rồi nộp đủ", () => {
     await openContract(page, "Phòng 301");
     await page.getByRole("button", { name: /Tiền thuê/ }).first().click();
 
-    // Tìm nút Nộp tiền đầu tiên còn hoạt động
-    const payBtn = page.getByRole("button", { name: "Nộp tiền" }).first();
+    // Tìm nút Nộp tiền; nếu Phòng 301 chưa ký (0 kỳ) thì chuyển sang Phòng 402 đang hiệu lực
+    let payBtn = page.getByRole("button", { name: "Nộp tiền" }).first();
+    if (!(await payBtn.isVisible({ timeout: 2500 }).catch(() => false))) {
+      await openContract(page, "Phòng 402");
+      await page.getByRole("button", { name: /Tiền thuê/ }).first().click();
+      payBtn = page.getByRole("button", { name: "Nộp tiền" }).first();
+    }
     await expect(payBtn).toBeVisible();
     await payBtn.click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Thanh toán qua VietQR")).toBeVisible();
+    await expect(dialog.getByText(/mức thu thử nghiệm:\s*8\.000\s*đ/i)).toBeVisible();
 
     // 1. Giả lập nộp thiếu tiền
     const underpaidBtn = dialog.getByRole("button", { name: "Giả lập: Nộp thiếu tiền" });

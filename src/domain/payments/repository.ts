@@ -23,7 +23,9 @@ export interface PaymentRepository {
   createPayment(payment: Omit<PaymentRow, "created_at">): Promise<PaymentRow>;
   updatePayment(
     paymentId: string,
-    updates: Partial<Pick<PaymentRow, "status" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">>,
+    updates: Partial<
+      Pick<PaymentRow, "status" | "expected_amount" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">
+    >,
   ): Promise<PaymentRow>;
   hasPaymentEvent(provider: PaymentProvider, eventKey: string): Promise<boolean>;
   recordPaymentEvent(event: PaymentEventRow): Promise<boolean>;
@@ -102,7 +104,9 @@ export class InMemoryPaymentRepository implements PaymentRepository {
 
   async updatePayment(
     paymentId: string,
-    updates: Partial<Pick<PaymentRow, "status" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">>,
+    updates: Partial<
+      Pick<PaymentRow, "status" | "expected_amount" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">
+    >,
   ): Promise<PaymentRow> {
     const existing = this.payments.get(paymentId);
     if (!existing) {
@@ -351,10 +355,13 @@ export class SupabasePaymentRepository implements PaymentRepository {
 
   async updatePayment(
     paymentId: string,
-    updates: Partial<Pick<PaymentRow, "status" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">>,
+    updates: Partial<
+      Pick<PaymentRow, "status" | "expected_amount" | "paid_amount" | "is_simulated" | "qr_data" | "checkout_url">
+    >,
   ): Promise<PaymentRow> {
     const updatePayload: Record<string, unknown> = {};
     if (updates.status !== undefined) updatePayload.status = updates.status;
+    if (updates.expected_amount !== undefined) updatePayload.expected_amount = updates.expected_amount.toString();
     if (updates.paid_amount !== undefined) updatePayload.paid_amount = updates.paid_amount.toString();
     if (updates.is_simulated !== undefined) updatePayload.is_simulated = updates.is_simulated;
     if (updates.qr_data !== undefined) updatePayload.qr_data = updates.qr_data;

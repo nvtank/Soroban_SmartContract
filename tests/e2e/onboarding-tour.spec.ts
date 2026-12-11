@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const LANDLORD = "0900000001";
 const TENANT1 = "0900000002";
+const TENANT2 = "0900000003";
 
 // Ghi đè storageState mặc định của playwright.config.ts để tour TỰ MỞ khi đăng nhập.
 test.use({
@@ -150,6 +151,51 @@ test.describe("E2E: Hướng dẫn từng bước cho người mới (Product To
     });
     await expect(popup).toBeVisible();
     await expect(popup).toHaveAttribute("data-tour-step", "tenant-dashboard-stats");
+  });
+
+  test("người thuê 2 (Lê Văn Cường - Phòng 102 đang hiệu lực): xem trọn vẹn hướng dẫn không bị kẹt bước thiếu", async ({
+    page,
+  }) => {
+    await loginViaUi(page, TENANT2);
+
+    const popup = page.locator('[data-tour-popup="1"]');
+    await expect(popup).toBeVisible();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-dashboard-stats");
+
+    // Bước 2: danh sách hợp đồng
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-list");
+
+    // Bước 3: fallback sang hợp đồng hiện có (Phòng 102) thay vì kẹt tìm Phòng 301
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-open-301");
+    await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
+
+    // Chuyển trang sang chi tiết Phòng 102
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(page).toHaveURL(/\/app\/hop-dong\//);
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-status");
+
+    // Bước 5: hai bên hợp đồng
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-contract-parties");
+
+    // Hợp đồng đã hiệu lực (không có nút ký) -> tự bỏ qua 4 bước ký và nhảy thẳng sang tab Bằng chứng on-chain
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-tab-proof", { timeout: 5000 });
+    await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
+
+    // Bấm Tiếp theo -> mở tab Bằng chứng on-chain -> bảng giao dịch -> nút Hướng dẫn -> Hoàn tất
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-onchain-list");
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveAttribute("data-tour-step", "tenant-nav-tour");
+    await expect(popup.locator('[data-tour-action="next"]')).toHaveText("Hoàn tất");
+    await popup.locator('[data-tour-action="next"]').click();
+    await expect(popup).toHaveCount(0);
+
+    const completed = await page.evaluate(() => window.localStorage.getItem("rentflow.tour.tenant.v1"));
+    expect(completed).toBe("completed");
   });
 
   test("chủ nhà: tự mở tour chủ nhà, đi xuyên trang sang Phòng 402 và bấm đúng tab để tự chuyển bước", async ({

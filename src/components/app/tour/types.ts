@@ -7,7 +7,7 @@ export type ResolvedPlacement = "top" | "bottom" | "left" | "right" | "sheet" | 
 export type TourStep = {
   id: string;
   target: string;
-  /** Bộ chọn dự phòng khi chạy chế độ dữ liệu mẫu (mock) với mã phòng khác. */
+  /** Bộ chọn dự phòng khi mã phòng ưu tiên không xuất hiện trong danh sách hiện tại. */
   fallbackTargets?: string[];
   title: string;
   body: string;
@@ -15,6 +15,10 @@ export type TourStep = {
   safeAutoClick?: boolean;
   route?: RegExp;
   placement?: TourPlacement;
+  /** Bước tùy chọn: tự động bỏ qua nếu phần tử đích không tồn tại dù màn hình đã tải xong. */
+  optional?: boolean;
+  /** Bộ chọn xác nhận màn hình chứa bước này đã tải xong để tự bỏ qua bước tùy chọn an toàn. */
+  skipWhenContainerReady?: string;
 };
 
 export type TourRect = {
