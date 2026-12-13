@@ -173,7 +173,7 @@ export function RentAndChargesTab({
       </div>
 
       {/* 2. Rent Periods Table */}
-      <div className="space-y-3">
+      <div data-tour="rent-periods-section" className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-extrabold text-ink">Kỳ tiền thuê</h3>
           <span className="text-xs text-ink/55">{contract.rentPeriods.length} kỳ</span>

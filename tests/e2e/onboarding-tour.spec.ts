@@ -223,17 +223,11 @@ test.describe("E2E: Hướng dẫn từng bước cho người mới (Product To
     await expect(popup).toHaveAttribute("data-tour-step", "landlord-tab-rent");
     await page.locator('[data-tour="tab-tien-thue"]').click();
 
-    // Nếu kỳ quá hạn còn nút Gia hạn -> hiện landlord-extend-due; nếu Phòng 402 đã kết thúc -> hiện fallback "Không tìm thấy bước này"
-    const extendOrMissing = page.locator(
-      '[data-tour-step="landlord-extend-due"], [data-tour-popup="missing"]',
-    );
-    await expect(extendOrMissing).toBeVisible({ timeout: 12000 });
-
-    if (await page.locator('[data-tour-popup="missing"]').isVisible()) {
-      await page.locator('[data-tour-popup="missing"]').getByRole("button", { name: "Bỏ qua bước" }).click();
-    } else {
-      await popup.locator('[data-tour-action="next"]').click();
-    }
+    // Bước 6: có kỳ quá hạn -> spotlight nút Gia hạn; không có kỳ quá hạn -> fallback bảng Kỳ tiền thuê (không bao giờ hiện "Không tìm thấy bước này")
+    await expect(popup).toHaveAttribute("data-tour-step", "landlord-extend-due", { timeout: 8000 });
+    await expect(popup.locator('[data-tour-counter="1"]')).toHaveText("6/11");
+    await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
+    await popup.locator('[data-tour-action="next"]').click();
 
     // Bước 7: tab Tiền cọc -> bấm trực tiếp tab -> sang bước 8 (tab Hoàn cọc)
     await expect(popup).toHaveAttribute("data-tour-step", "landlord-tab-deposit");
@@ -253,6 +247,60 @@ test.describe("E2E: Hướng dẫn từng bước cho người mới (Product To
 
     const completed = await page.evaluate(() => window.localStorage.getItem("rentflow.tour.landlord.v1"));
     expect(completed).toBe("completed");
+  });
+
+  test("chủ nhà khi hợp đồng không có kỳ quá hạn: bước 6/11 fallback bảng kỳ thu, không hiện Không tìm thấy bước này", async ({
+    page,
+  }) => {
+    // Giả lập hợp đồng không còn kỳ OVERDUE (giống dữ liệu thực tế sau khi đã thu/gia hạn)
+    await page.route("**/api/contracts/*", async (route) => {
+      const url = route.request().url();
+      if (url.endsWith("/onchain")) {
+        await route.continue();
+        return;
+      }
+      const res = await route.fetch();
+      const text = await res.text();
+      await route.fulfill({
+        status: res.status(),
+        headers: res.headers(),
+        body: text.replaceAll('"OVERDUE"', '"PAID"'),
+      });
+    });
+
+    await loginViaUi(page, LANDLORD);
+
+    const popup = page.locator('[data-tour-popup="1"]');
+    const counter = popup.locator('[data-tour-counter="1"]');
+    await expect(popup).toBeVisible();
+
+    const expectedSteps = [
+      "landlord-dashboard-stats",
+      "landlord-create-contract",
+      "landlord-open-402",
+      "landlord-contract-status",
+      "landlord-tab-rent",
+      "landlord-extend-due",
+      "landlord-tab-deposit",
+      "landlord-tab-refund",
+      "landlord-refund-action",
+      "landlord-tab-proof",
+      "landlord-nav-tour",
+    ] as const;
+
+    for (let i = 0; i < expectedSteps.length; i++) {
+      await expect(popup).toHaveAttribute("data-tour-step", expectedSteps[i], { timeout: 10000 });
+      await expect(counter).toHaveText(`${i + 1}/${expectedSteps.length}`);
+      await expect(page.locator('[data-tour-popup="missing"]')).toHaveCount(0);
+      if (expectedSteps[i] === "landlord-extend-due") {
+        // Xác nhận nút extend-due không tồn tại nhưng bước 6/11 vẫn hiển thị bình thường nhờ fallback bảng kỳ thu
+        await expect(page.locator('[data-tour="extend-due"]')).toHaveCount(0);
+        await expect(page.locator('[data-tour="rent-periods-section"]')).toBeVisible();
+      }
+      await popup.locator('[data-tour-action="next"]').click();
+    }
+
+    await expect(popup).toHaveCount(0);
   });
 
   test("di động 390x844: popup thành tấm đáy màn hình, lỗ sáng quanh phần tử, không tràn ngang", async ({

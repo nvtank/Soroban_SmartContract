@@ -80,7 +80,7 @@ export function RefundAndDisputeTab({
       )}
 
       {/* 1. Refund Agreement */}
-      <div className="rounded-3xl border border-line bg-surface/35 p-5 sm:p-6 space-y-4">
+      <div data-tour="refund-section" className="rounded-3xl border border-line bg-surface/35 p-5 sm:p-6 space-y-4">
         <h3 className="text-base font-extrabold text-ink">Thỏa thuận hoàn tiền cọc</h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">

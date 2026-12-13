@@ -136,6 +136,9 @@ describe("tour state machine & persistence", () => {
     const openLandlordStep = LANDLORD_TOUR_STEPS.find((s) => s.id === "landlord-open-402");
     expect(openLandlordStep?.fallbackTargets).toContain('[data-tour="contract-card"] [data-tour="contract-open"]');
 
+    const extendDueStep = LANDLORD_TOUR_STEPS.find((s) => s.id === "landlord-extend-due");
+    expect(extendDueStep?.fallbackTargets).toContain('[data-tour="rent-periods-section"]');
+
     for (const id of [
       "tenant-confirm-sign",
       "tenant-stepup-otp-tab",
