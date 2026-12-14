@@ -23,6 +23,7 @@ import type {
 import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { MockBadge } from "@/components/shared";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDateTime } from "@/components/admin/data/formatters";
 
 const MATCH_META: Record<
@@ -46,6 +47,7 @@ const RESOLUTION_LABELS: Record<ReconciliationResolutionStatus, string> = {
 };
 
 export function ReconciliationView() {
+  const { syncVersion } = useAdminLiveSync();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -134,7 +136,7 @@ export function ReconciliationView() {
     return () => {
       active = false;
     };
-  }, [batchFilter, matchFilter, resolutionFilter]);
+  }, [batchFilter, matchFilter, resolutionFilter, syncVersion]);
 
   useEffect(() => {
     const dialog = resolveDialogRef.current;

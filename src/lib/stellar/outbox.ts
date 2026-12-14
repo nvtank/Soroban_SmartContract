@@ -53,7 +53,7 @@ async function scheduleBackgroundFlush(): Promise<void> {
         // Lỗi của 1 hợp đồng không làm chặn các hợp đồng độc lập khác.
         let consecutiveNoProgress = 0;
         for (let round = 0; round < 30; round++) {
-          const { confirmed, failed } = await flushOnchain(admin, { limit: 10, pollTimeoutMs: 10000 });
+          const { confirmed } = await flushOnchain(admin, { limit: 10, pollTimeoutMs: 10000 });
           // Kiểm tra xem còn giao dịch nào cần xử lý (PENDING hoặc SUBMITTED) không
           const { count } = await admin
             .from("onchain_txs")
@@ -612,6 +612,19 @@ export async function flushOnchain(
             locked_at: null,
             locked_by: null,
           });
+          if (genericDb && typeof genericDb.from === "function") {
+            try {
+              await genericDb.from("audit_logs").insert({
+                actor_id: null,
+                action: "ONCHAIN_FAILED",
+                entity: "onchain_txs",
+                entity_id: head.id,
+                meta: { contractId: head.contract_id, action: head.action },
+              });
+            } catch {
+              // best-effort
+            }
+          }
           failed++;
           continue;
         }
@@ -619,6 +632,19 @@ export async function flushOnchain(
         const pollRes = subOutcome.polled ?? { status: "PENDING" as const };
         if (pollRes.status === "SUCCESS") {
           await updateRecord(head.id, { status: "CONFIRMED", error: null, locked_at: null, locked_by: null });
+          if (genericDb && typeof genericDb.from === "function") {
+            try {
+              await genericDb.from("audit_logs").insert({
+                actor_id: null,
+                action: "ONCHAIN_CONFIRMED",
+                entity: "onchain_txs",
+                entity_id: head.id,
+                meta: { contractId: head.contract_id, action: head.action, txHash: subRes.txHash },
+              });
+            } catch {
+              // best-effort
+            }
+          }
           confirmed++;
         } else if (pollRes.status === "FAILED") {
           await updateRecord(head.id, {
@@ -627,6 +653,19 @@ export async function flushOnchain(
             locked_at: null,
             locked_by: null,
           });
+          if (genericDb && typeof genericDb.from === "function") {
+            try {
+              await genericDb.from("audit_logs").insert({
+                actor_id: null,
+                action: "ONCHAIN_FAILED",
+                entity: "onchain_txs",
+                entity_id: head.id,
+                meta: { contractId: head.contract_id, action: head.action, txHash: subRes.txHash },
+              });
+            } catch {
+              // best-effort
+            }
+          }
           failed++;
         } else {
           // Vẫn SUBMITTED khi hết thời gian chờ: nhả lock để background worker tiếp tục đối soát

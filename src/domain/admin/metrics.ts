@@ -12,13 +12,19 @@ import { ApiError } from "@/lib/api/http";
 import { checkStellarHealth } from "@/lib/stellar/health";
 import type { AdminHealthDto, AdminLiveDto, AdminOverviewDto } from "./dto";
 import { recentEvents } from "./events";
+import { summarizePropertyOccupancy } from "./properties";
 import { readAll } from "./read";
 import { fundedStatuses } from "./records";
 import { countIn, dailyPoints, dailyStart, dayKey, dayMs, minuteKey, minuteMs } from "./series";
 
 type Profile = { role: string; created_at: string; last_active_at: string | null };
 type Status<StatusName extends string> = { status: StatusName };
-type Contract = Status<(typeof CONTRACT_STATUSES)[number]> & { created_at: string; end_date?: string };
+type Contract = Status<(typeof CONTRACT_STATUSES)[number]> & {
+  id?: string;
+  room_label?: string | null;
+  created_at: string;
+  end_date?: string;
+};
 type Deposit = Status<(typeof DEPOSIT_STATUSES)[number]> & { paid_amount: string };
 type Dispute = Status<(typeof DISPUTE_STATUSES)[number]>;
 type Rent = Status<(typeof RENT_STATUSES)[number]> & {
@@ -35,9 +41,19 @@ type Payment = Status<(typeof PAYMENT_STATUSES)[number]> & {
   order_code: string;
   created_at: string;
 };
-type PropertyBrief = { occupancy_status: string };
+type PropertyBrief = {
+  room_label?: string | null;
+  occupancy_status: "VACANT" | "OCCUPIED" | "MAINTENANCE";
+  current_contract_id?: string | null;
+};
 type ReconBatchBrief = { id: string; closing_balance: string; created_at: string };
-type ReconItemBrief = { match_status: string; resolution_status: string; amount_diff: string };
+type ReconItemBrief = {
+  match_status: string;
+  resolution_status: string;
+  amount_diff: string;
+  bank_amount?: string | null;
+  system_amount?: string | null;
+};
 type FeeBrief = { status: string; amount: string };
 type RiskBrief = { status: string; severity: string };
 
@@ -75,7 +91,7 @@ async function overviewRows(db: SupabaseClient, now: Date) {
       db.from("profiles").select("role,created_at,last_active_at").order("id").range(from, to),
     ),
     readAll<Contract>((from, to) =>
-      db.from("rental_contracts").select("status,created_at,end_date").order("id").range(from, to),
+      db.from("rental_contracts").select("id,room_label,status,created_at,end_date").order("id").range(from, to),
     ),
     readAll<Deposit>((from, to) =>
       db.from("deposits").select("status,paid_amount::text").order("contract_id").range(from, to),
@@ -125,7 +141,7 @@ async function overviewRows(db: SupabaseClient, now: Date) {
     ),
     db.from("recovery_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
     readAll<PropertyBrief>((from, to) =>
-      db.from("properties").select("occupancy_status").order("id").range(from, to),
+      db.from("properties").select("room_label,occupancy_status,current_contract_id").order("id").range(from, to),
     ),
     readAll<ReconBatchBrief>((from, to) =>
       db
@@ -138,7 +154,7 @@ async function overviewRows(db: SupabaseClient, now: Date) {
     readAll<ReconItemBrief>((from, to) =>
       db
         .from("reconciliation_items")
-        .select("match_status,resolution_status,amount_diff::text")
+        .select("match_status,resolution_status,amount_diff::text,bank_amount::text,system_amount::text")
         .order("id")
         .range(from, to),
     ),
@@ -258,20 +274,23 @@ export async function overview(db: SupabaseClient, now = new Date()): Promise<Ad
   );
   const unreconciledAmount = pendingDiscrepancies.reduce((sum, item) => {
     const diff = BigInt(item.amount_diff || "0");
-    return sum + (diff < 0n ? -diff : diff);
+    const diffAbs = diff < 0n ? -diff : diff;
+    const fallbackAmt = item.bank_amount
+      ? BigInt(item.bank_amount)
+      : item.system_amount
+        ? BigInt(item.system_amount)
+        : 0n;
+    return sum + (diffAbs > 0n ? diffAbs : fallbackAmt);
   }, 0n);
 
   const latestBankBalance = reconBatches[0] ? BigInt(reconBatches[0].closing_balance) : 0n;
   const recordedEscrow = heldAmount + overpaidSurplus;
 
-  const occupiedProps = properties.length
-    ? properties.filter((p) => p.occupancy_status === "OCCUPIED").length
-    : contracts.filter((c) => c.status === "ACTIVE").length;
-  const vacantProps = properties.length
-    ? properties.filter((p) => p.occupancy_status === "VACANT").length
-    : contracts.filter((c) => c.status !== "ACTIVE").length;
-  const maintenanceProps = properties.filter((p) => p.occupancy_status === "MAINTENANCE").length;
-  const totalProps = properties.length || contracts.length;
+  const propertySummary = summarizePropertyOccupancy(properties, contracts, now);
+  const occupiedProps = propertySummary.occupied;
+  const vacantProps = propertySummary.vacant;
+  const maintenanceProps = propertySummary.maintenance;
+  const totalProps = propertySummary.total;
 
   const depositCounts = byStatus(DEPOSIT_STATUSES, deposits);
   depositCounts.UNPAID += Math.max(0, contracts.length - deposits.length);

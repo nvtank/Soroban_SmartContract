@@ -156,8 +156,13 @@ export type AdminContractRow = {
   status: ContractStatus;
   depositStatus: DepositStatus;
   disputeStatus: DisputeStatus;
+  landlordId?: string;
   landlordLabel: string;
+  landlordPhoneMasked?: string;
+  tenantId?: string | null;
   tenantLabel: string | null;
+  tenantPhoneMasked?: string | null;
+  tenantPhoneInvitedMasked?: string | null;
   rentAmount: MoneyString;
   depositAmount: MoneyString;
   overduePeriods: number;
@@ -189,7 +194,10 @@ export type AdminPropertyRow = {
   buildingName: string;
   roomLabel: string;
   areaLabel: string;
+  landlordId?: string;
   landlordLabel: string;
+  tenantId?: string | null;
+  tenantLabel?: string | null;
   listedRentAmount: MoneyString;
   listedDepositAmount: MoneyString;
   occupancyStatus: "VACANT" | "OCCUPIED" | "MAINTENANCE";
@@ -233,7 +241,9 @@ export type AdminPaymentRow = {
 export type AdminRefundSummaryRow = {
   contractId: string;
   roomLabel: string;
+  landlordId?: string;
   landlordLabel: string;
+  tenantId?: string | null;
   tenantLabel: string | null;
   depositStatus: DepositStatus;
   paidAmount: MoneyString;
@@ -503,7 +513,9 @@ export type AdminRiskOverviewDto = {
 export type EscrowContractBreakdownDto = {
   contractId: string;
   roomLabel: string;
+  landlordId?: string;
   landlordLabel: string;
+  tenantId?: string | null;
   tenantLabel: string | null;
   contractStatus: ContractStatus;
   depositStatus: DepositStatus;
@@ -725,6 +737,21 @@ export type ReportDatasetKey =
   | "reconciliation"
   | "revenue"
   | "risk_alerts";
+
+export type AdminSyncWatermarkDto = {
+  /** Chuỗi watermark nhẹ đổi ngay khi phát sinh hợp đồng, thanh toán, người dùng, sự kiện hoặc cảnh báo mới. */
+  revision: string;
+  checkedAt: IsoDateTime;
+  counts: {
+    users: number;
+    contracts: number;
+    payments: number;
+    onchain: number;
+    recoveryPending: number;
+    riskOpen: number;
+  };
+  latestEventAt: IsoDateTime | null;
+};
 
 export type AdminReportsSummaryDto = {
   range: { from: string | null; to: string | null };

@@ -257,7 +257,11 @@ export async function confirmContract(
     action: "CONTRACT_CONFIRMED",
     entity: "rental_contracts",
     entity_id: contractId,
-    meta: { previousStatus: contract.status, newStatus: "ACTIVE" },
+    meta: {
+      previousStatus: contract.status,
+      newStatus: "ACTIVE",
+      roomLabel: contract.room_label,
+    },
     created_at: now,
   });
 

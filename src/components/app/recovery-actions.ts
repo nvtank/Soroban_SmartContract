@@ -1,15 +1,25 @@
 "use server";
 
+import { requireAdmin } from "@/lib/admin/auth";
+import { approveRecoveryById } from "@/domain/recovery/service";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/supabase/session";
 import type { PendingRecovery } from "./mock/mock-service";
 
 export async function getPendingRecoveriesAction(): Promise<PendingRecovery[]> {
+  const user = await requireUser();
   const admin = createAdminSupabase();
-  const { data, error } = await admin
+  let query = admin
     .from("recovery_requests")
     .select("id, phone, status, created_at")
     .order("created_at", { ascending: false })
     .limit(20);
+
+  if (user.role !== "ADMIN_DEMO") {
+    query = query.eq("user_id", user.id);
+  }
+
+  const { data, error } = await query;
 
   if (error || !data) {
     return [];
@@ -24,9 +34,7 @@ export async function getPendingRecoveriesAction(): Promise<PendingRecovery[]> {
 }
 
 export async function approveRecoveryAction(id: string): Promise<void> {
+  const actor = await requireAdmin("OPERATE");
   const admin = createAdminSupabase();
-  await admin
-    .from("recovery_requests")
-    .update({ status: "APPROVED" })
-    .eq("id", id);
+  await approveRecoveryById(admin, id, actor.id);
 }

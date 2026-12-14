@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 
 export const adminFixturesEnabled = process.env.NEXT_PUBLIC_ADMIN_FIXTURES === "1";
 
@@ -9,6 +10,7 @@ export function useOpsResource<Data>(
   intervalMs = 0,
   shouldPoll?: (data: Data) => boolean,
 ) {
+  const { syncVersion } = useAdminLiveSync();
   const [version, setVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<{ load: typeof load; data?: Data; failed: boolean }>();
   const revision = useRef(0);
@@ -55,7 +57,7 @@ export function useOpsResource<Data>(
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [intervalMs, load, version]);
+  }, [intervalMs, load, version, syncVersion]);
 
   function update(transform: (data: Data) => Data) {
     revision.current += 1;

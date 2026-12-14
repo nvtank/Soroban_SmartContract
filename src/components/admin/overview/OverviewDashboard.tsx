@@ -29,6 +29,7 @@ import {
   type PaymentStatus,
 } from "@/domain/states";
 import { adminApi } from "@/lib/admin/api-client";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 
 const CONTRACT_COLORS: Record<ContractStatus, string> = {
   ACTIVE: CHART_COLORS.primary,
@@ -56,6 +57,7 @@ const PAYMENT_COLORS: Record<PaymentStatus, string> = {
 };
 
 export function OverviewDashboard() {
+  const { syncVersion } = useAdminLiveSync();
   const [data, setData] = useState<AdminOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -98,7 +100,7 @@ export function OverviewDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncVersion]);
 
   // Các khối xuất hiện so le khi tải lần đầu (chỉ animate transform + opacity)
   useEffect(() => {

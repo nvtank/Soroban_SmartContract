@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { withApi, parseJson, ok, ApiError } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { requireUser } from "@/lib/supabase/session";
 
 const ReissuePasskeySchema = z.object({
   requestId: z.string().uuid(),
 });
 
 export const POST = withApi(async (request: Request) => {
+  const user = await requireUser();
   const body = await parseJson(request, ReissuePasskeySchema);
   const admin = createAdminSupabase();
 
@@ -18,6 +20,10 @@ export const POST = withApi(async (request: Request) => {
 
   if (!rec) {
     throw new ApiError("NOT_FOUND", undefined, "Không tìm thấy yêu cầu khôi phục.");
+  }
+
+  if (user.role !== "ADMIN_DEMO" && rec.user_id !== user.id) {
+    throw new ApiError("FORBIDDEN", undefined, "Bạn không có quyền hoàn tất yêu cầu khôi phục này.");
   }
 
   if (rec.status !== "APPROVED") {

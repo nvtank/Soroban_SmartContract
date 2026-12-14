@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, HelpCircle, House, LogOut, Menu, UserRound } from "lucide-react";
 import { logoutServerAction } from "@/components/app/session-actions";
 import { useAdminTour } from "../tour/AdminTourProvider";
+import { useAdminLiveSync } from "../shared/AdminLiveSyncProvider";
 
 const systemTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -37,6 +38,7 @@ function SystemClock() {
 
 export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: () => void }) {
   const { openTourForCurrentTab, hasUnseenForCurrentTab, currentTabLabel } = useAdminTour();
+  const { connected, lastSyncedAt } = useAdminLiveSync();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const menuButtonRef = useRef<HTMLElement>(null);
   const [pending, setPending] = useState(false);
@@ -100,9 +102,18 @@ export function AdminTopBar({ title, onOpenNav }: { title: string; onOpenNav: ()
         </button>
         <Link
           href="/admin/truc-tiep"
+          data-testid="admin-live-sync-pill"
+          title={
+            connected && lastSyncedAt
+              ? `Đồng bộ trực tiếp lúc ${systemTime.format(new Date(lastSyncedAt))}`
+              : "Theo dõi trực tiếp"
+          }
           className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2 py-1 text-[11px] leading-tight font-semibold whitespace-nowrap text-primary-strong hover:bg-primary/15 sm:px-3 sm:text-xs"
         >
-          <span className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
+          <span
+            className={`size-1.5 rounded-full ${connected ? "bg-primary motion-safe:animate-pulse" : "bg-amber"}`}
+            aria-hidden="true"
+          />
           Trực tiếp
         </Link>
         <div className="hidden sm:block">

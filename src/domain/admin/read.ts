@@ -85,8 +85,12 @@ export function displayText(value: string | null): string | null {
   );
 }
 
+export function fullDisplayName(value: string | null): string | null {
+  return displayText(value)?.replace(/\s+\([^()]*\)$/, "").trim() || null;
+}
+
 export function shortName(value: string | null): string | null {
-  const name = displayText(value)?.replace(/\s+\([^()]*\)$/, "");
+  const name = fullDisplayName(value);
   if (!name) return null;
   const words = name.split(/\s+/);
   return words

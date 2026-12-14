@@ -119,6 +119,7 @@ export type PaymentEntity = {
   checkout_url: string | null;
   is_simulated: boolean;
   settled_at: string | null;
+  settled_amount?: bigint;
   created_at: string;
 };
 

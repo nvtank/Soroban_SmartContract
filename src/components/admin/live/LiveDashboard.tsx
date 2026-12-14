@@ -14,6 +14,7 @@ import {
 } from "@/components/admin/charts";
 import type { AdminEvent, AdminEventAction, AdminLiveDto } from "@/domain/admin/dto";
 import { adminApi } from "@/lib/admin/api-client";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_EVENTS = 50;
@@ -91,6 +92,7 @@ function eventTimeLabel(at: string): string {
 }
 
 export function LiveDashboard() {
+  const { syncVersion } = useAdminLiveSync();
   const [live, setLive] = useState<AdminLiveDto | null>(null);
   const [events, setEvents] = useState<AdminEvent[]>([]);
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
@@ -179,6 +181,15 @@ export function LiveDashboard() {
       window.clearInterval(timer);
     };
   }, [paused, tabHidden, pollOnce]);
+
+  // Khi watermark toàn cục đổi (ví dụ chủ nhà vừa tạo hợp đồng), kéo sự kiện ngay lập tức
+  useEffect(() => {
+    if (syncVersion <= 0 || paused || tabHidden) return;
+    const immediate = window.setTimeout(() => {
+      void pollOnce();
+    }, 0);
+    return () => window.clearTimeout(immediate);
+  }, [syncVersion, paused, tabHidden, pollOnce]);
 
   // Đếm mượt số người dùng đang hoạt động
   useEffect(() => {

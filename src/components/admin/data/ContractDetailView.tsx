@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ExternalLink, RotateCcw } from "lucide-react";
 import type {
   AdminContractDetailDto,
@@ -10,6 +11,7 @@ import type {
 import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminStatusPill, DataTable, type ColumnDef } from "@/components/admin/table";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { EventTimeline } from "./EventTimeline";
 import {
@@ -23,6 +25,7 @@ type ContractPeriod = AdminContractDetailDto["periods"][number];
 
 export function ContractDetailView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { syncVersion } = useAdminLiveSync();
   const [retryTick, setRetryTick] = useState(0);
   const requestKey = `${id}|${retryTick}`;
   const [state, setState] = useState<{
@@ -54,7 +57,7 @@ export function ContractDetailView({ params }: { params: Promise<{ id: string }>
     return () => {
       active = false;
     };
-  }, [id, requestKey]);
+  }, [id, requestKey, syncVersion]);
 
   const loading = state.key !== requestKey;
   const contract = loading ? null : state.contract;
@@ -125,7 +128,16 @@ export function ContractDetailView({ params }: { params: Promise<{ id: string }>
         key: "expectedAmount",
         header: "Dự kiến (mô phỏng)",
         align: "right",
-        cell: (row) => <span className="tabular font-semibold">{formatVnd(row.expectedAmount)}</span>,
+        cell: (row) => (
+          <div>
+            <span className="tabular font-semibold">{formatVnd(row.expectedAmount)}</span>
+            {row.businessAmount && row.businessAmount !== row.expectedAmount && (
+              <div className="tabular text-[11px] text-ink/55">
+                HĐ: {formatVnd(row.businessAmount)}
+              </div>
+            )}
+          </div>
+        ),
       },
       {
         key: "paidAmount",
@@ -266,12 +278,42 @@ export function ContractDetailView({ params }: { params: Promise<{ id: string }>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-xs font-semibold text-ink/55">Chủ nhà</dt>
-            <dd className="mt-1 text-sm font-semibold text-ink">{contract.landlordLabel}</dd>
+            <dd className="mt-1 text-sm font-semibold text-ink">
+              {contract.landlordId ? (
+                <Link
+                  href={`/admin/nguoi-dung/${contract.landlordId}`}
+                  className="text-primary-strong hover:underline"
+                >
+                  {contract.landlordLabel}
+                </Link>
+              ) : (
+                contract.landlordLabel
+              )}
+              {contract.landlordPhoneMasked && (
+                <span className="tabular ml-1.5 font-mono text-xs font-normal text-ink/60">
+                  ({contract.landlordPhoneMasked})
+                </span>
+              )}
+            </dd>
           </div>
           <div>
             <dt className="text-xs font-semibold text-ink/55">Người thuê</dt>
             <dd className="mt-1 text-sm font-semibold text-ink">
-              {contract.tenantLabel ?? "Chưa xác nhận"}
+              {contract.tenantId && contract.tenantLabel ? (
+                <Link
+                  href={`/admin/nguoi-dung/${contract.tenantId}`}
+                  className="text-primary-strong hover:underline"
+                >
+                  {contract.tenantLabel}
+                </Link>
+              ) : (
+                contract.tenantLabel ?? "Chưa xác nhận"
+              )}
+              {(contract.tenantPhoneMasked || contract.tenantPhoneInvitedMasked) && (
+                <span className="tabular ml-1.5 font-mono text-xs font-normal text-ink/60">
+                  ({contract.tenantPhoneMasked ?? `Mời: ${contract.tenantPhoneInvitedMasked}`})
+                </span>
+              )}
             </dd>
           </div>
           <div>

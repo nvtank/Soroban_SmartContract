@@ -265,7 +265,9 @@ export async function settlePayment(
     } else if (payment.kind === "RENT" && payment.period_no !== null) {
       const period = await repo.rentPeriods.findByPeriod(payment.contract_id, payment.period_no);
       if (period) {
-        const newPaid = period.amount_paid + payment.business_amount;
+        const previouslySettled = payment.settled_amount ?? 0n;
+        const delta = payment.business_amount > previouslySettled ? payment.business_amount - previouslySettled : 0n;
+        const newPaid = period.amount_paid + delta;
         const targetStatus = newPaid >= period.amount_due ? "PAID" : "PARTIALLY_PAID";
 
         assertTransition(RENT_TRANSITIONS, period.status, targetStatus);
@@ -329,34 +331,47 @@ export async function settlePayment(
         }
       }
     }
+
+    // Chỉ đánh dấu đã settled hoàn tất khi giao dịch đạt CONFIRMED hoặc OVERPAID
+    await repo.payments.update(paymentId, {
+      settled_at: now,
+      settled_amount: payment.business_amount,
+    });
   } else if (payment.status === "UNDERPAID") {
-    // Thiếu tiền:
-    // Với RENT: ghi nhận một phần (PARTIALLY_PAID)
+    // Thiếu tiền: KHÔNG đánh dấu settled_at để cho phép nâng cấp UNDERPAID -> CONFIRMED sau này.
+    // Với RENT: ghi nhận một phần (PARTIALLY_PAID) theo phần chênh lệch chưa quyết toán.
     if (payment.kind === "RENT" && payment.period_no !== null && payment.paid_amount > 0n) {
-      const period = await repo.rentPeriods.findByPeriod(payment.contract_id, payment.period_no);
-      if (period) {
-        const newPaid = period.amount_paid + payment.paid_amount;
-        assertTransition(RENT_TRANSITIONS, period.status, "PARTIALLY_PAID");
+      const targetCredit =
+        payment.paid_amount < payment.business_amount ? payment.paid_amount : payment.business_amount;
+      const previouslySettled = payment.settled_amount ?? 0n;
+      const delta = targetCredit > previouslySettled ? targetCredit - previouslySettled : 0n;
 
-        await repo.rentPeriods.update(payment.contract_id, payment.period_no, {
-          amount_paid: newPaid,
-          status: "PARTIALLY_PAID",
-        });
+      if (delta > 0n) {
+        const period = await repo.rentPeriods.findByPeriod(payment.contract_id, payment.period_no);
+        if (period) {
+          const newPaid = period.amount_paid + delta;
+          const targetStatus = newPaid >= period.amount_due ? "PAID" : "PARTIALLY_PAID";
+          assertTransition(RENT_TRANSITIONS, period.status, targetStatus);
 
-        await repo.auditLogs.create({
-          id: randomUUID(),
-          actor_id: null,
-          action: "RENT_UNDERPAID",
-          entity: "rent_periods",
-          entity_id: `${payment.contract_id}:${payment.period_no}`,
-          meta: { systemActor: "system:settlement", paymentId, paidAmount: payment.paid_amount.toString() },
-          created_at: now,
-        });
+          await repo.rentPeriods.update(payment.contract_id, payment.period_no, {
+            amount_paid: newPaid,
+            status: targetStatus,
+          });
+
+          await repo.payments.update(paymentId, { settled_amount: targetCredit });
+
+          await repo.auditLogs.create({
+            id: randomUUID(),
+            actor_id: null,
+            action: "RENT_UNDERPAID",
+            entity: "rent_periods",
+            entity_id: `${payment.contract_id}:${payment.period_no}`,
+            meta: { systemActor: "system:settlement", paymentId, paidAmount: payment.paid_amount.toString() },
+            created_at: now,
+          });
+        }
       }
     }
-    // Với DEPOSIT: KHÔNG chuyển cọc sang RECORDED vì cọc nộp thiếu bị từ chối
+    // Với DEPOSIT: KHÔNG chuyển cọc sang RECORDED và KHÔNG đóng dấu settled_at
   }
-
-  // Đánh dấu đã settled để đảm bảo idempotent
-  await repo.payments.update(paymentId, { settled_at: now });
 }

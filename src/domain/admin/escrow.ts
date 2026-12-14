@@ -6,10 +6,12 @@ import type {
   EscrowMovementRowDto,
   ReconciliationMatchStatus,
 } from "./dto";
-import { displayText, readAll, shortName } from "./read";
+import { displayText, fullDisplayName, readAll } from "./read";
 
 type ContractRow = {
   id: string;
+  landlord_id?: string;
+  tenant_id?: string | null;
   room_label: string;
   status: ContractStatus;
   deposit_amount: string;
@@ -75,7 +77,7 @@ export async function getEscrowOverview(db: SupabaseClient): Promise<AdminEscrow
       db
         .from("rental_contracts")
         .select(
-          "id,room_label,status,deposit_amount::text,landlord:profiles!landlord_id(full_name),tenant:profiles!tenant_id(full_name)",
+          "id,landlord_id,tenant_id,room_label,status,deposit_amount::text,landlord:profiles!landlord_id(full_name),tenant:profiles!tenant_id(full_name)",
         )
         .order("created_at", { ascending: false })
         .order("id")
@@ -214,8 +216,10 @@ export async function getEscrowOverview(db: SupabaseClient): Promise<AdminEscrow
     return {
       contractId: c.id,
       roomLabel: displayText(c.room_label) ?? "Phòng thuê",
-      landlordLabel: shortName(c.landlord?.full_name ?? null) ?? "Chủ nhà",
-      tenantLabel: shortName(c.tenant?.full_name ?? null),
+      landlordId: c.landlord_id,
+      landlordLabel: fullDisplayName(c.landlord?.full_name ?? null) ?? "Chủ nhà",
+      tenantId: c.tenant_id ?? null,
+      tenantLabel: fullDisplayName(c.tenant?.full_name ?? null),
       contractStatus: c.status,
       depositStatus: depStatus,
       depositExpected: c.deposit_amount,

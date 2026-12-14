@@ -7,6 +7,7 @@ import type { AdminRevenueDto } from "@/domain/admin/dto";
 import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { MockBadge } from "@/components/shared";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDateTime } from "@/components/admin/data/formatters";
 
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
@@ -16,6 +17,7 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 };
 
 export function RevenueView() {
+  const { syncVersion } = useAdminLiveSync();
   const [data, setData] = useState<AdminRevenueDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function RevenueView() {
     return () => {
       active = false;
     };
-  }, [fromDate, statusFilter, toDate]);
+  }, [fromDate, statusFilter, toDate, syncVersion]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">

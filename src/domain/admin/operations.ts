@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { POST as approveExistingRecovery } from "@/app/api/recovery/[id]/approve/route";
+import { approveRecoveryById } from "@/domain/recovery/service";
 import { scanOverdue } from "@/domain/jobs/overdue-scan";
 import { createSupabaseDomainRepository } from "@/domain/supabase-repository";
 import { ApiError } from "@/lib/api/http";
@@ -50,14 +50,13 @@ async function recoveryStatus(db: SupabaseClient, id: string) {
   return record.status;
 }
 
-export function approveRecovery(db: SupabaseClient, request: Request, actorId: string, id: string) {
+export function approveRecovery(db: SupabaseClient, _request: Request, actorId: string, id: string) {
   return runOnce(`recovery:${id}`, async () => {
     if (process.env.DEMO_MODE !== "true") throw new ApiError("FORBIDDEN");
     if ((await recoveryStatus(db, id)) !== "PENDING") throw new ApiError("INVALID_TRANSITION");
     await auditOperation(db, actorId, "ADMIN_APPROVE_RECOVERY", "recovery_requests", id);
-    const result = await approveExistingRecovery(request, { params: Promise.resolve({ id }) });
-    await result.body?.cancel();
-    if (!result.ok || (await recoveryStatus(db, id)) !== "APPROVED") throw new ApiError("INTERNAL_ERROR");
+    await approveRecoveryById(db, id, actorId, { skipAudit: true });
+    if ((await recoveryStatus(db, id)) !== "APPROVED") throw new ApiError("INTERNAL_ERROR");
     return { ok: true as const };
   });
 }

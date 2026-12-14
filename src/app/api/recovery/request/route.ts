@@ -3,6 +3,7 @@ import { withApi, parseJson, ok, ApiError } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { assertRateLimit, getClientIp } from "@/lib/supabase/rate-limit";
 import { getOptionalUser } from "@/lib/supabase/session";
+import { touchActivity } from "@/lib/admin/server/activity";
 
 const RecoveryRequestSchema = z.object({
   phone: z.string().min(8).max(15).regex(/^[0-9+]+$/),
@@ -72,6 +73,16 @@ export const POST = withApi(async (request: Request) => {
     role: "RECOVERY",
     expires_at: expiresAt,
   });
+
+  // Ghi nhận sự kiện kiểm toán và hoạt động để Admin Dashboard cập nhật tức thì
+  await admin.from("audit_logs").insert({
+    actor_id: profile.id,
+    action: "RECOVERY_REQUESTED",
+    entity: "recovery_requests",
+    entity_id: req.id,
+    meta: { isSimulated: true },
+  });
+  await touchActivity(profile.id);
 
   return ok({
     requestId: req.id,

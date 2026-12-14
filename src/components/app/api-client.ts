@@ -14,6 +14,7 @@ import { getPublicOnchainTxsAction } from "@/app/(app)/bang-chung/actions";
 import { getNotificationsAction, markNotificationReadAction } from "./notification-actions";
 import { getPendingRecoveriesAction, approveRecoveryAction } from "./recovery-actions";
 import { checkPayOSConfiguredAction } from "./payment-actions";
+import { notifyAdminSync } from "@/lib/admin/sync-broadcast";
 
 export function isMockEnabled(): boolean {
   return process.env.NEXT_PUBLIC_UI_MOCK === "true";
@@ -33,6 +34,10 @@ class ApiClient {
     if (!res.ok || json.error) {
       const message = json.error?.message || `Lỗi API (${res.status}): ${res.statusText}`;
       throw new Error(message);
+    }
+    const method = (options.method ?? "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+      notifyAdminSync(path);
     }
     return json.data as T;
   }

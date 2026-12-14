@@ -9,6 +9,7 @@ import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminStatusPill, DataTable, type ColumnDef } from "@/components/admin/table";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminStepUpDialog } from "@/components/admin/shared/AdminStepUpDialog";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { ActivityBarChart } from "./ActivityBarChart";
 import { DetailSkeleton } from "./DetailSkeleton";
 import { EventTimeline } from "./EventTimeline";
@@ -17,6 +18,7 @@ import { formatDate, formatDateTime, formatRelativeTime, maskPhoneSafety } from 
 
 export function UserDetailView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { syncVersion } = useAdminLiveSync();
   const [retryTick, setRetryTick] = useState(0);
   const requestKey = `${id}|${retryTick}`;
   const [state, setState] = useState<{
@@ -34,6 +36,7 @@ export function UserDetailView({ params }: { params: Promise<{ id: string }> }) 
   const [lockReason, setLockReason] = useState("");
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [actionNotice, setActionNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [formSeededKey, setFormSeededKey] = useState("");
 
   const load = useCallback(() => {
     setRetryTick((n) => n + 1);
@@ -46,10 +49,13 @@ export function UserDetailView({ params }: { params: Promise<{ id: string }> }) 
       .then((res) => {
         if (active) {
           setState({ key: requestKey, user: res, error: null });
-          setEditName(res.fullName ?? "");
-          setEditKyc(res.kycStatus ?? "UNVERIFIED");
-          setEditKycNote(res.kycNote ?? "");
-          setEditScope(res.adminScope ?? "NONE");
+          if (formSeededKey !== requestKey) {
+            setFormSeededKey(requestKey);
+            setEditName(res.fullName ?? "");
+            setEditKyc(res.kycStatus ?? "UNVERIFIED");
+            setEditKycNote(res.kycNote ?? "");
+            setEditScope(res.adminScope ?? "NONE");
+          }
         }
       })
       .catch((err) => {
@@ -64,7 +70,7 @@ export function UserDetailView({ params }: { params: Promise<{ id: string }> }) 
     return () => {
       active = false;
     };
-  }, [id, requestKey]);
+  }, [id, requestKey, syncVersion, formSeededKey]);
 
   async function handleUpdateProfile(e: FormEvent) {
     e.preventDefault();

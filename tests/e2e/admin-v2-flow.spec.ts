@@ -162,6 +162,7 @@ test.describe("Admin Dashboard v2 — Full Local Acceptance Flow", () => {
     const riskReason = `E2E đã rà soát biên lai và ghi nhận lúc ${Date.now()}`;
     await page.getByLabel(/Lý do & kết luận rà soát/i).fill(riskReason);
     await page.getByRole("button", { name: "Lưu trạng thái & Lịch sử" }).click();
+    await expect(page.getByRole("status")).toContainText("Đã cập nhật cảnh báo");
     await expect(page.getByText(riskReason).first()).toBeVisible();
     await page.reload();
     await expect(page.getByText(riskReason).first()).toBeVisible();

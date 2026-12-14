@@ -16,6 +16,7 @@ import {
   type FilterOption,
 } from "@/components/admin/table";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDate, sortRows } from "./formatters";
 
 const STATUS_OPTIONS: FilterOption[] = [
@@ -30,6 +31,7 @@ const OCCUPANCY_LABELS: Record<string, { label: string; className: string }> = {
 };
 
 export function ContractsListView() {
+  const { syncVersion } = useAdminLiveSync();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "properties" ? "properties" : "contracts";
   const [activeTab, setActiveTab] = useState<"contracts" | "properties">(initialTab);
@@ -80,7 +82,7 @@ export function ContractsListView() {
     return () => {
       active = false;
     };
-  }, [activeTab, effectiveQuery, requestKey]);
+  }, [activeTab, effectiveQuery, requestKey, syncVersion]);
 
   useEffect(() => {
     if (activeTab !== "properties") return;
@@ -102,7 +104,7 @@ export function ContractsListView() {
     return () => {
       active = false;
     };
-  }, [activeTab, propOccupancy, propRequestKey]);
+  }, [activeTab, propOccupancy, propRequestKey, syncVersion]);
 
   const propLoading = activeTab === "properties" && propState.key !== propRequestKey;
   const propData = propState.data;
@@ -163,15 +165,47 @@ export function ContractsListView() {
       {
         key: "landlordLabel",
         header: "Chủ nhà",
-        cell: (row) => <span className="text-xs font-medium text-ink/85">{row.landlordLabel}</span>,
+        cell: (row) => (
+          <div>
+            {row.landlordId ? (
+              <Link
+                href={`/admin/nguoi-dung/${row.landlordId}`}
+                className="text-xs font-semibold text-ink transition-colors hover:text-primary-strong hover:underline"
+              >
+                {row.landlordLabel}
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-ink/85">{row.landlordLabel}</span>
+            )}
+            {row.landlordPhoneMasked && (
+              <div className="tabular font-mono text-[11px] text-ink/55">{row.landlordPhoneMasked}</div>
+            )}
+          </div>
+        ),
       },
       {
         key: "tenantLabel",
         header: "Người thuê",
         cell: (row) => (
-          <span className="text-xs font-medium text-ink/85">
-            {row.tenantLabel ?? "Chưa xác nhận"}
-          </span>
+          <div>
+            {row.tenantId && row.tenantLabel ? (
+              <Link
+                href={`/admin/nguoi-dung/${row.tenantId}`}
+                className="text-xs font-semibold text-ink transition-colors hover:text-primary-strong hover:underline"
+              >
+                {row.tenantLabel}
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-ink/75">
+                {row.tenantLabel ?? "Chưa xác nhận"}
+              </span>
+            )}
+            {(row.tenantPhoneMasked || row.tenantPhoneInvitedMasked) && (
+              <div className="tabular font-mono text-[11px] text-ink/55">
+                {row.tenantPhoneMasked ?? `Mời: ${row.tenantPhoneInvitedMasked}`}
+              </div>
+            )}
+          </div>
         ),
       },
       {
@@ -401,7 +435,33 @@ export function ContractsListView() {
                             {p.areaLabel ? ` · ${p.areaLabel}` : ""}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-xs font-medium text-ink/85">{p.landlordLabel}</td>
+                        <td className="px-4 py-3 text-xs font-medium text-ink/85">
+                          {p.landlordId ? (
+                            <Link
+                              href={`/admin/nguoi-dung/${p.landlordId}`}
+                              className="font-semibold text-ink hover:text-primary-strong hover:underline"
+                            >
+                              {p.landlordLabel}
+                            </Link>
+                          ) : (
+                            p.landlordLabel
+                          )}
+                          {p.tenantLabel && (
+                            <div className="mt-0.5 text-[11px] text-ink/60">
+                              Người thuê:{" "}
+                              {p.tenantId ? (
+                                <Link
+                                  href={`/admin/nguoi-dung/${p.tenantId}`}
+                                  className="font-medium text-primary-strong hover:underline"
+                                >
+                                  {p.tenantLabel}
+                                </Link>
+                              ) : (
+                                p.tenantLabel
+                              )}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${occ.className}`}>
                             {occ.label}

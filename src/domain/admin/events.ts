@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UserRole } from "@/domain/dto";
 import type { AdminAuditRow, AdminEvent, AdminEventAction } from "./dto";
-import { bounds, ilikeAny, isId, like, pageOf, read, shortName, type AdminQuery } from "./read";
+import { bounds, displayText, ilikeAny, isId, like, pageOf, read, shortName, type AdminQuery } from "./read";
 
 const summaries: Record<AdminEventAction, string> = {
   LOGIN: "Đăng nhập",
@@ -53,6 +53,7 @@ const extraSummaries = new Map([
   ["ADMIN_USER_UNLOCKED", "Quản trị viên mở khóa tài khoản người dùng"],
   ["ADMIN_SESSION_REVOKED", "Thu hồi phiên đăng nhập quản trị"],
   ["ADMIN_REPORT_EXPORT", "Xuất báo cáo CSV theo quyền"],
+  ["PAYMENT_FAILED", "Thanh toán mô phỏng thất bại"],
   ["RENT_MARKED_OVERDUE", "Ghi nhận kỳ thanh toán quá hạn"],
   ["CHARGE_CREATED", "Tạo khoản phụ thu"],
   ["CHARGE_MARKED_PAID", "Ghi nhận thanh toán khoản phụ thu"],
@@ -100,7 +101,7 @@ export type AuditRecord = {
   action: string;
   entity: string;
   entity_id: string;
-  meta: { contractId?: unknown; paymentId?: unknown } | null;
+  meta: { contractId?: unknown; paymentId?: unknown; roomLabel?: unknown } | null;
   actor: { full_name: string | null; role: UserRole } | null;
 };
 
@@ -126,6 +127,9 @@ function targetFor(row: AuditRecord): AdminEvent["target"] {
 
 export function toEvent(row: AuditRecord): AdminEvent {
   const action = eventAction(row.action);
+  const baseSummary = extraSummaries.get(row.action) ?? summaries[action];
+  const room = typeof row.meta?.roomLabel === "string" ? displayText(row.meta.roomLabel) : null;
+  const summary = room ? `${baseSummary} · ${room}` : baseSummary;
   return {
     id: row.id,
     at: row.created_at,
@@ -135,7 +139,7 @@ export function toEvent(row: AuditRecord): AdminEvent {
     actorRole: row.actor?.role ?? "SYSTEM",
     actorId: row.actor_id,
     target: targetFor(row),
-    summary: extraSummaries.get(row.action) ?? summaries[action],
+    summary,
   };
 }
 

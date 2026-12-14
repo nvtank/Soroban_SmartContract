@@ -1,4 +1,7 @@
 import { withApi, ok, ApiError, parseJson } from "@/lib/api/http";
+import { requireAdmin } from "@/lib/admin/auth";
+import { safeEqual } from "@/lib/demo/auth";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import { flushOnchain } from "@/lib/stellar";
 import { z } from "zod";
 
@@ -10,31 +13,26 @@ const flushBodySchema = z
   .optional();
 
 export const POST = withApi(async (request: Request) => {
-  // 1. Kiểm tra quyền thực thi job
-  const authHeader = request.headers.get("authorization");
+  // 1. Kiểm tra quyền thực thi job: chỉ chấp nhận CRON_SECRET hợp lệ hoặc phiên ADMIN_DEMO quyền OPERATE
+  const authHeader = request.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   const url = new URL(request.url);
-  const secretParam = url.searchParams.get("secret");
-  const cronSecret = process.env.CRON_SECRET;
+  const secretParam = url.searchParams.get("secret") ?? "";
+  const cronSecret = process.env.CRON_SECRET ?? "";
 
   let isAuthorized = false;
 
-  if (cronSecret && (authHeader === `Bearer ${cronSecret}` || secretParam === cronSecret)) {
+  if (
+    cronSecret.length > 0 &&
+    (safeEqual(bearerToken, cronSecret, 1) || safeEqual(secretParam, cronSecret, 1))
+  ) {
     isAuthorized = true;
   } else {
-    // Hoặc kiểm tra quyền ADMIN_DEMO từ session
     try {
-      const session = await import("@/lib/supabase/session");
-      if (typeof session.requireUser === "function") {
-        const user = await session.requireUser();
-        if (user.role === "ADMIN_DEMO") {
-          isAuthorized = true;
-        }
-      }
+      await requireAdmin("OPERATE");
+      isAuthorized = true;
     } catch {
-      const testRole = request.headers.get("x-test-user-role");
-      if (testRole === "ADMIN_DEMO") {
-        isAuthorized = true;
-      }
+      isAuthorized = false;
     }
   }
 
@@ -52,16 +50,7 @@ export const POST = withApi(async (request: Request) => {
   }
 
   // 3. Lấy db client
-  let db: unknown = null;
-  try {
-    const adminMod = await import("@/lib/supabase/admin");
-    if (typeof adminMod.createAdminSupabase === "function") {
-      db = adminMod.createAdminSupabase();
-    }
-  } catch {
-    // Test db
-  }
-
+  const db = createAdminSupabase();
   const result = await flushOnchain(db, { limit, pollTimeoutMs });
   return ok(result);
 });

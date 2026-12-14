@@ -307,15 +307,32 @@ describe("Payments API Route Handlers", () => {
     expect(body.data.status).toBe("FAILED");
   });
 
-  it("POST /api/payments/[id]/recheck - đối soát thành công", async () => {
+  it("POST /api/payments/[id]/recheck - chặn khách chưa đăng nhập (401) và đối soát thành công với DI auth", async () => {
+    const unauthReq = new Request("http://localhost:3000/api/payments/pay-123/recheck", {
+      method: "POST",
+    });
+    const unauthRes = await recheckPost(unauthReq, {
+      params: Promise.resolve({ id: "pay-123" }),
+    });
+    expect(unauthRes.status).toBe(401);
+
+    setInjectedAuth({
+      requireUser: async () => ({
+        id: "tenant-1",
+        role: "TENANT",
+        fullName: "Người thuê",
+        phone: "0901",
+      }),
+    });
+
     vi.spyOn(serviceModule, "recheckPayment").mockResolvedValue({
       id: "pay-123",
       contractId: "c-1",
       kind: "DEPOSIT",
       periodNo: null,
       businessAmount: "5000000",
-      expectedAmount: "2000",
-      paidAmount: "2000",
+      expectedAmount: "8000",
+      paidAmount: "8000",
       provider: "PAYOS",
       status: "CONFIRMED",
       isSimulated: false,
@@ -336,14 +353,31 @@ describe("Payments API Route Handlers", () => {
     expect(body.data.status).toBe("CONFIRMED");
   });
 
-  it("GET /api/payments/[id] - lấy thông tin thanh toán thành công", async () => {
+  it("GET /api/payments/[id] - chặn khách chưa đăng nhập (401) và lấy thông tin thanh toán thành công với DI auth", async () => {
+    const unauthReq = new Request("http://localhost:3000/api/payments/pay-123", {
+      method: "GET",
+    });
+    const unauthRes = await paymentGet(unauthReq, {
+      params: Promise.resolve({ id: "pay-123" }),
+    });
+    expect(unauthRes.status).toBe(401);
+
+    setInjectedAuth({
+      requireUser: async () => ({
+        id: "tenant-1",
+        role: "TENANT",
+        fullName: "Người thuê",
+        phone: "0901",
+      }),
+    });
+
     vi.spyOn(serviceModule, "getPaymentById").mockResolvedValue({
       id: "pay-123",
       contractId: "c-1",
       kind: "DEPOSIT",
       periodNo: null,
       businessAmount: "5000000",
-      expectedAmount: "2000",
+      expectedAmount: "8000",
       paidAmount: "0",
       provider: "PAYOS",
       status: "PENDING",

@@ -6,8 +6,10 @@ import type { AdminReportsSummaryDto } from "@/domain/admin/dto";
 import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { MockBadge } from "@/components/shared";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 
 export function ReportsView() {
+  const { syncVersion } = useAdminLiveSync();
   const [data, setData] = useState<AdminReportsSummaryDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function ReportsView() {
     return () => {
       active = false;
     };
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, syncVersion]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">

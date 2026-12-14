@@ -42,6 +42,21 @@ export async function clearDemoSessionCookie(): Promise<void> {
     const session = verifyDemoSessionToken(store.get(DEMO_SESSION_COOKIE)?.value);
     store.delete(DEMO_SESSION_COOKIE);
     for (const legacy of LEGACY_DEMO_COOKIES) store.delete(legacy);
+    if (session?.jti) {
+      try {
+        const { createAdminSupabase } = await import("./admin");
+        await createAdminSupabase()
+          .from("admin_sessions")
+          .update({
+            revoked_at: new Date().toISOString(),
+            revoke_reason: "Người dùng chủ động đăng xuất",
+          })
+          .eq("session_jti", session.jti)
+          .is("revoked_at", null);
+      } catch {
+        // Best-effort: không cản trở đăng xuất nếu DB không khả dụng trong unit test
+      }
+    }
     if (session) await auditSession(session.uid, "LOGOUT");
   } catch {
     // Ngoài ngữ cảnh request

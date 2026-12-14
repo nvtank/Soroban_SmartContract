@@ -17,6 +17,7 @@ import {
   type FilterOption,
 } from "@/components/admin/table";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDateTime, sortRows } from "./formatters";
 
 const STATUS_OPTIONS: FilterOption[] = [
@@ -25,6 +26,7 @@ const STATUS_OPTIONS: FilterOption[] = [
 ];
 
 export function PaymentsListView() {
+  const { syncVersion } = useAdminLiveSync();
   const { query, sortState, setSearch, setStatus, setPage, toggleSort } = useAdminListQuery(20);
   const [kindTab, setKindTab] = useState<"ALL" | "DEPOSIT" | "RENT" | "REFUND">("ALL");
   const [retryTick, setRetryTick] = useState(0);
@@ -71,7 +73,7 @@ export function PaymentsListView() {
     return () => {
       active = false;
     };
-  }, [effectiveQuery, kindTab, requestKey]);
+  }, [effectiveQuery, kindTab, requestKey, syncVersion]);
 
   useEffect(() => {
     if (kindTab !== "REFUND") return;
@@ -87,7 +89,7 @@ export function PaymentsListView() {
     return () => {
       active = false;
     };
-  }, [kindTab]);
+  }, [kindTab, syncVersion]);
 
   const refunds = refundState.items;
   const refundLoading = kindTab === "REFUND" && !refundState.loaded;
@@ -146,9 +148,16 @@ export function PaymentsListView() {
         sortable: true,
         align: "right",
         cell: (row) => (
-          <span className="tabular text-xs font-semibold text-ink whitespace-nowrap">
-            {formatVnd(row.expectedAmount)}
-          </span>
+          <div>
+            <span className="tabular text-xs font-semibold text-ink whitespace-nowrap">
+              {formatVnd(row.expectedAmount)}
+            </span>
+            {row.businessAmount && row.businessAmount !== row.expectedAmount && (
+              <div className="tabular text-[11px] text-ink/55 whitespace-nowrap">
+                HĐ: {formatVnd(row.businessAmount)}
+              </div>
+            )}
+          </div>
         ),
       },
       {
@@ -303,7 +312,21 @@ export function PaymentsListView() {
                       {r.roomLabel}
                     </Link>
                     <div className="text-xs text-ink/60">
-                      {r.landlordLabel} · {r.tenantLabel ?? "Chưa xác nhận"}
+                      {r.landlordId ? (
+                        <Link href={`/admin/nguoi-dung/${r.landlordId}`} className="hover:text-primary-strong hover:underline">
+                          {r.landlordLabel}
+                        </Link>
+                      ) : (
+                        r.landlordLabel
+                      )}{" "}
+                      ·{" "}
+                      {r.tenantId && r.tenantLabel ? (
+                        <Link href={`/admin/nguoi-dung/${r.tenantId}`} className="hover:text-primary-strong hover:underline">
+                          {r.tenantLabel}
+                        </Link>
+                      ) : (
+                        r.tenantLabel ?? "Chưa xác nhận"
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3">

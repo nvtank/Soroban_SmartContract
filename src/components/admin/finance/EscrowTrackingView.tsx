@@ -8,6 +8,7 @@ import { adminApi, formatVnd } from "@/lib/admin/api-client";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
 import { AdminStatusPill } from "@/components/admin/table";
 import { MockBadge } from "@/components/shared";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDateTime } from "@/components/admin/data/formatters";
 
 const RECON_LABELS: Record<string, { label: string; className: string }> = {
@@ -21,6 +22,7 @@ const RECON_LABELS: Record<string, { label: string; className: string }> = {
 };
 
 export function EscrowTrackingView() {
+  const { syncVersion } = useAdminLiveSync();
   const [data, setData] = useState<AdminEscrowOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function EscrowTrackingView() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncVersion]);
 
   const b = data?.balances;
 
@@ -265,7 +267,21 @@ export function EscrowTrackingView() {
                           {c.roomLabel}
                         </Link>
                         <div className="text-xs text-ink/60">
-                          {c.landlordLabel} · {c.tenantLabel ?? "Chưa xác nhận"}
+                          {c.landlordId ? (
+                            <Link href={`/admin/nguoi-dung/${c.landlordId}`} className="hover:text-primary-strong hover:underline">
+                              {c.landlordLabel}
+                            </Link>
+                          ) : (
+                            c.landlordLabel
+                          )}{" "}
+                          ·{" "}
+                          {c.tenantId && c.tenantLabel ? (
+                            <Link href={`/admin/nguoi-dung/${c.tenantId}`} className="hover:text-primary-strong hover:underline">
+                              {c.tenantLabel}
+                            </Link>
+                          ) : (
+                            c.tenantLabel ?? "Chưa xác nhận"
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3">

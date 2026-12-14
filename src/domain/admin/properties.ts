@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ContractStatus } from "@/domain/states";
 import type { AdminPropertiesDto, AdminPropertyRow } from "./dto";
-import { displayText, readAll, shortName } from "./read";
+import { displayText, fullDisplayName, readAll } from "./read";
 
 type PropertyDbRow = {
   id: string;
+  landlord_id?: string;
   code: string;
   building_name: string;
   room_label: string;
@@ -18,12 +19,15 @@ type PropertyDbRow = {
 
 type ContractDbRow = {
   id: string;
+  landlord_id?: string;
+  tenant_id?: string | null;
   room_label: string;
   status: ContractStatus;
   rent_amount: string;
   deposit_amount: string;
   end_date: string;
   landlord: { full_name: string | null } | null;
+  tenant?: { full_name: string | null } | null;
   overdue: { count: number }[];
 };
 
@@ -38,6 +42,85 @@ export function computeDaysUntil(dateStr: string | null, now = new Date()): numb
   return Math.ceil((target - todayUtc) / DAY_MS);
 }
 
+/**
+ * Hợp nhất trạng thái phòng giữa bảng properties và toàn bộ rental_contracts.
+ * Dùng chung cho cả trang Tổng quan (/admin), danh mục BĐS (/admin/hop-dong?tab=properties)
+ * và Báo cáo (/admin/bao-cao) để bảo đảm số tổng luôn đối chiếu khớp 100%.
+ */
+export function summarizePropertyOccupancy(
+  propRows: Array<{
+    room_label?: string | null;
+    occupancy_status: "VACANT" | "OCCUPIED" | "MAINTENANCE";
+    current_contract_id?: string | null;
+  }>,
+  contractRows: Array<{
+    id?: string;
+    room_label?: string | null;
+    status: ContractStatus;
+    end_date?: string | null;
+  }>,
+  now = new Date(),
+): { total: number; occupied: number; vacant: number; maintenance: number; expiringSoon: number } {
+  const contractById = new Map<string, (typeof contractRows)[number]>();
+  const activeContractByRoom = new Map<string, (typeof contractRows)[number]>();
+  for (const c of contractRows) {
+    if (c.id) contractById.set(c.id, c);
+    if (
+      c.room_label &&
+      (c.status === "ACTIVE" || c.status === "PENDING_CONFIRMATION") &&
+      !activeContractByRoom.has(c.room_label)
+    ) {
+      activeContractByRoom.set(c.room_label, c);
+    }
+  }
+
+  const coveredContractIds = new Set<string>();
+  let total = 0;
+  let occupied = 0;
+  let vacant = 0;
+  let maintenance = 0;
+  let expiringSoon = 0;
+
+  for (const prop of propRows) {
+    const linked =
+      (prop.current_contract_id ? contractById.get(prop.current_contract_id) : undefined) ??
+      (prop.room_label ? activeContractByRoom.get(prop.room_label) : undefined) ??
+      null;
+    if (linked?.id) coveredContractIds.add(linked.id);
+
+    const occupancy: "VACANT" | "OCCUPIED" | "MAINTENANCE" =
+      linked && linked.status === "ACTIVE"
+        ? "OCCUPIED"
+        : prop.occupancy_status === "MAINTENANCE"
+          ? "MAINTENANCE"
+          : linked && linked.status === "PENDING_CONFIRMATION"
+            ? "VACANT"
+            : prop.occupancy_status;
+
+    total++;
+    if (occupancy === "OCCUPIED") occupied++;
+    else if (occupancy === "MAINTENANCE") maintenance++;
+    else vacant++;
+
+    const days = linked && linked.status === "ACTIVE" ? computeDaysUntil(linked.end_date ?? null, now) : null;
+    if (days !== null && days >= 0 && days <= EXPIRING_THRESHOLD_DAYS) expiringSoon++;
+  }
+
+  for (const c of contractRows) {
+    if (c.id && coveredContractIds.has(c.id)) continue;
+    total++;
+    if (c.status === "ACTIVE") {
+      occupied++;
+      const days = computeDaysUntil(c.end_date ?? null, now);
+      if (days !== null && days >= 0 && days <= EXPIRING_THRESHOLD_DAYS) expiringSoon++;
+    } else {
+      vacant++;
+    }
+  }
+
+  return { total, occupied, vacant, maintenance, expiringSoon };
+}
+
 export async function listProperties(
   db: SupabaseClient,
   filters?: { occupancy?: string; q?: string; expiring?: string },
@@ -48,7 +131,7 @@ export async function listProperties(
       db
         .from("properties")
         .select(
-          "id,code,building_name,room_label,area_label,listed_rent_amount::text,listed_deposit_amount::text,occupancy_status,current_contract_id,landlord:profiles!landlord_id(full_name)",
+          "id,landlord_id,code,building_name,room_label,area_label,listed_rent_amount::text,listed_deposit_amount::text,occupancy_status,current_contract_id,landlord:profiles!landlord_id(full_name)",
         )
         .order("code")
         .range(from, to),
@@ -57,7 +140,7 @@ export async function listProperties(
       db
         .from("rental_contracts")
         .select(
-          "id,room_label,status,rent_amount::text,deposit_amount::text,end_date,landlord:profiles!landlord_id(full_name),overdue:rent_periods(count)",
+          "id,landlord_id,tenant_id,room_label,status,rent_amount::text,deposit_amount::text,end_date,landlord:profiles!landlord_id(full_name),tenant:profiles!tenant_id(full_name),overdue:rent_periods(count)",
         )
         .eq("overdue.status", "OVERDUE")
         .order("created_at", { ascending: false })
@@ -102,7 +185,10 @@ export async function listProperties(
       buildingName: displayText(prop.building_name) ?? "Khu nhà cho thuê",
       roomLabel: displayText(prop.room_label) ?? "Phòng thuê",
       areaLabel: displayText(prop.area_label) ?? "",
-      landlordLabel: shortName(prop.landlord?.full_name ?? null) ?? "Chủ nhà",
+      landlordId: prop.landlord_id,
+      landlordLabel: fullDisplayName(prop.landlord?.full_name ?? null) ?? "Chủ nhà",
+      tenantId: linked?.tenant_id ?? null,
+      tenantLabel: fullDisplayName(linked?.tenant?.full_name ?? null),
       listedRentAmount: linked ? linked.rent_amount : prop.listed_rent_amount,
       listedDepositAmount: linked ? linked.deposit_amount : prop.listed_deposit_amount,
       occupancyStatus: occupancy,
@@ -128,7 +214,10 @@ export async function listProperties(
       buildingName: parts.length > 1 ? parts.slice(1).join(" - ") : "Phòng từ hợp đồng",
       roomLabel: displayText(c.room_label) ?? "Phòng thuê",
       areaLabel: "Đồng bộ từ hợp đồng",
-      landlordLabel: shortName(c.landlord?.full_name ?? null) ?? "Chủ nhà",
+      landlordId: c.landlord_id,
+      landlordLabel: fullDisplayName(c.landlord?.full_name ?? null) ?? "Chủ nhà",
+      tenantId: c.tenant_id ?? null,
+      tenantLabel: fullDisplayName(c.tenant?.full_name ?? null),
       listedRentAmount: c.rent_amount,
       listedDepositAmount: c.deposit_amount,
       occupancyStatus: c.status === "ACTIVE" ? "OCCUPIED" : "VACANT",

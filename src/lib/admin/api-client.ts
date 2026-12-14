@@ -23,6 +23,7 @@ import type {
   AdminRevenueDto,
   AdminRiskOverviewDto,
   AdminSecurityDto,
+  AdminSyncWatermarkDto,
   AdminUserDetailDto,
   AdminUserRow,
   ListQuery,
@@ -80,6 +81,15 @@ async function fx<T>(make: (f: (typeof import("./fixtures"))["fixtures"]) => T):
 }
 
 export const adminApi = {
+  sync: (): Promise<AdminSyncWatermarkDto> =>
+    USE_FIXTURES
+      ? fx(() => ({
+          revision: "fixtures",
+          checkedAt: new Date().toISOString(),
+          counts: { users: 48, contracts: 36, payments: 64, onchain: 80, recoveryPending: 2, riskOpen: 0 },
+          latestEventAt: new Date().toISOString(),
+        }))
+      : call("/api/admin/sync"),
   overview: (): Promise<AdminOverviewDto> =>
     USE_FIXTURES ? fx((f) => f.overview()) : call("/api/admin/overview"),
   live: (since?: string): Promise<AdminLiveDto> =>

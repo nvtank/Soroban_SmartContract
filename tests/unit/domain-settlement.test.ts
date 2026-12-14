@@ -220,5 +220,87 @@ describe("settlePayment idempotent service", () => {
     const deposit = await repo.deposits.findByContractId(contractId);
     // Deposit CANNOT be RECORDED when underpaid!
     expect(deposit?.status).toBe("UNPAID");
+    const underDep = await repo.payments.findById(depPayId);
+    expect(underDep?.settled_at).toBeNull();
+  });
+
+  it("upgrades UNDERPAID -> CONFIRMED cleanly for both rent (PARTIALLY_PAID -> PAID without double counting) and deposit (UNPAID -> RECORDED)", async () => {
+    const { repo, contractId } = await setupRepo();
+
+    // 1. Rent UNDERPAID -> idempotent repeated settle -> CONFIRMED
+    const rentPayId = "payment-rent-upgrade";
+    await repo.payments.create({
+      id: rentPayId,
+      contract_id: contractId,
+      kind: "RENT",
+      period_no: 1,
+      business_amount: 5000000n,
+      expected_amount: 8000n,
+      paid_amount: 7000n,
+      provider: "SIMULATED",
+      order_code: 10006n,
+      payment_ref_salt: "salt6",
+      status: "UNDERPAID",
+      qr_data: null,
+      checkout_url: null,
+      is_simulated: true,
+      settled_at: null,
+      created_at: new Date().toISOString(),
+    });
+
+    const enqueueMock = vi.fn().mockResolvedValue({ id: "tx-upgrade" });
+    await settlePayment(repo, rentPayId, { enqueueOnchain: enqueueMock });
+    await settlePayment(repo, rentPayId, { enqueueOnchain: enqueueMock }); // idempotent on same underpaid amount
+
+    const periodMid = await repo.rentPeriods.findByPeriod(contractId, 1);
+    expect(periodMid?.status).toBe("PARTIALLY_PAID");
+    expect(periodMid?.amount_paid).toBe(7000n);
+    expect((await repo.payments.findById(rentPayId))?.settled_at).toBeNull();
+
+    // Now tenant tops up full amount on same payment
+    await repo.payments.update(rentPayId, { status: "CONFIRMED", paid_amount: 8000n });
+    await settlePayment(repo, rentPayId, { enqueueOnchain: enqueueMock });
+
+    const periodAfter = await repo.rentPeriods.findByPeriod(contractId, 1);
+    expect(periodAfter?.status).toBe("PAID");
+    expect(periodAfter?.amount_paid).toBe(5000000n); // No double-counting!
+    expect((await repo.payments.findById(rentPayId))?.settled_at).not.toBeNull();
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: "record_rent_paid" }),
+    );
+
+    // 2. Deposit UNDERPAID -> CONFIRMED -> RECORDED
+    const depPayId = "payment-dep-upgrade";
+    await repo.payments.create({
+      id: depPayId,
+      contract_id: contractId,
+      kind: "DEPOSIT",
+      period_no: null,
+      business_amount: 5000000n,
+      expected_amount: 8000n,
+      paid_amount: 7000n,
+      provider: "SIMULATED",
+      order_code: 10007n,
+      payment_ref_salt: "salt7",
+      status: "UNDERPAID",
+      qr_data: null,
+      checkout_url: null,
+      is_simulated: true,
+      settled_at: null,
+      created_at: new Date().toISOString(),
+    });
+
+    await settlePayment(repo, depPayId, { enqueueOnchain: enqueueMock });
+    expect((await repo.deposits.findByContractId(contractId))?.status).toBe("UNPAID");
+    expect((await repo.payments.findById(depPayId))?.settled_at).toBeNull();
+
+    await repo.payments.update(depPayId, { status: "CONFIRMED", paid_amount: 8000n });
+    await settlePayment(repo, depPayId, { enqueueOnchain: enqueueMock });
+
+    const depositAfter = await repo.deposits.findByContractId(contractId);
+    expect(depositAfter?.status).toBe("RECORDED");
+    expect(depositAfter?.paid_amount).toBe(5000000n);
+    expect((await repo.payments.findById(depPayId))?.settled_at).not.toBeNull();
   });
 });

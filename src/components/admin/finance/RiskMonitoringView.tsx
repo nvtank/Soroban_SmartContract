@@ -19,6 +19,7 @@ import type {
 } from "@/domain/admin/dto";
 import { adminApi } from "@/lib/admin/api-client";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDateTime } from "@/components/admin/data/formatters";
 
 const SEVERITY_META: Record<RiskSeverity, { label: string; className: string }> = {
@@ -36,6 +37,7 @@ const STATUS_META: Record<RiskAlertStatus, { label: string; className: string }>
 };
 
 export function RiskMonitoringView() {
+  const { syncVersion } = useAdminLiveSync();
   const searchParams = useSearchParams();
   const [data, setData] = useState<AdminRiskOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,7 +99,7 @@ export function RiskMonitoringView() {
     return () => {
       active = false;
     };
-  }, [ruleFilter, severityFilter, statusFilter]);
+  }, [ruleFilter, severityFilter, statusFilter, syncVersion]);
 
   useEffect(() => {
     const dialog = dialogRef.current;

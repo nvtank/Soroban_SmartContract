@@ -43,11 +43,12 @@ export function createSessionToken(
   return `${payload}.${sign(secret, payload)}`;
 }
 
-/** Đăng nhập nhanh: chỉ khi DEMO_MODE=true và chỉ với tài khoản trong allowlist demo. */
+/** Đăng nhập nhanh: chỉ khi DEMO_MODE=true và chỉ với tài khoản Chủ nhà / Người thuê trong allowlist demo. */
 export function createDemoSessionToken(userId: string, nowMs = Date.now()): string | null {
   if (process.env.DEMO_MODE !== "true") return null;
   const account = findDemoUserById(userId);
-  return account ? createSessionToken(account.id, account.role, nowMs) : null;
+  if (!account || account.role === "ADMIN_DEMO") return null;
+  return createSessionToken(account.id, account.role, nowMs);
 }
 
 export function verifySessionToken(token: string | undefined | null, nowMs = Date.now()): SessionClaims | null {

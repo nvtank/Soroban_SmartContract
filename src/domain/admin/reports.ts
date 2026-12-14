@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/api/http";
 import type { AdminReportsSummaryDto, ReportDatasetKey } from "./dto";
 import { getEscrowOverview } from "./escrow";
 import { listProperties } from "./properties";
-import { displayText, maskPhone, read, readAll, shortName } from "./read";
+import { displayText, fullDisplayName, maskPhone, read, readAll } from "./read";
 import { getReconciliationOverview } from "./reconciliation";
 import { getRevenueOverview } from "./revenue";
 import { getRiskOverview } from "./risk";
@@ -339,8 +339,8 @@ export async function exportReportCsv(
     rows = filtered.map((c) => [
       c.id,
       displayText(c.room_label) ?? "",
-      shortName(c.landlord?.full_name ?? null) ?? "",
-      shortName(c.tenant?.full_name ?? null) ?? "",
+      fullDisplayName(c.landlord?.full_name ?? null) ?? "",
+      fullDisplayName(c.tenant?.full_name ?? null) ?? "",
       c.status,
       c.rent_amount,
       c.deposit_amount,

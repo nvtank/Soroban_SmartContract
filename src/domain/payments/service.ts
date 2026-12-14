@@ -10,7 +10,7 @@ import {
   type WebhookData,
 } from "@/lib/payos/client";
 import { assertTransition, PAYMENT_TRANSITIONS } from "@/domain/states";
-import type { PaymentDto, PaymentProvider } from "@/domain/dto";
+import type { PaymentDto, PaymentProvider, SessionUser } from "@/domain/dto";
 import {
   classifyPayment,
   computePaymentRefHash,
@@ -35,6 +35,40 @@ import {
 export interface PaymentServiceOptions {
   repo?: PaymentRepository;
   settlePaymentFn?: SettlePaymentFn;
+  user?: SessionUser | null;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Ghi audit_logs phục vụ luồng dữ liệu đối chiếu trên Admin Dashboard (best-effort, không làm hỏng thanh toán).
+ */
+async function recordPaymentAudit(
+  repo: PaymentRepository,
+  params: {
+    actorId: string | null;
+    action: "PAYMENT_CREATED" | "PAYMENT_FAILED";
+    paymentId: string;
+    meta: Record<string, unknown>;
+  },
+): Promise<void> {
+  try {
+    const db = repo.getUnderlyingDb() as {
+      from?: (table: string) => { insert: (row: Record<string, unknown>) => PromiseLike<unknown> };
+    } | null;
+    if (!db || typeof db.from !== "function") return;
+    const validActor = params.actorId && UUID_REGEX.test(params.actorId) ? params.actorId : null;
+    await db.from("audit_logs").insert({
+      id: randomUUID(),
+      actor_id: validActor,
+      action: params.action,
+      entity: "payments",
+      entity_id: params.paymentId,
+      meta: params.meta,
+    });
+  } catch {
+    // Best-effort: không cản trở giao dịch chính khi DB mock không có bảng audit_logs
+  }
 }
 
 /**
@@ -161,6 +195,19 @@ export async function createDepositPayment(
     checkout_url: checkoutUrl,
     is_simulated: isSimulated,
     payment_ref_salt: salt,
+  });
+
+  await recordPaymentAudit(repo, {
+    actorId: input.user.id,
+    action: "PAYMENT_CREATED",
+    paymentId: createdRow.id,
+    meta: {
+      contractId: contract.id,
+      kind: "DEPOSIT",
+      orderCode: createdRow.order_code.toString(),
+      businessAmount: businessAmount.toString(),
+      expectedAmount: expectedAmount.toString(),
+    },
   });
 
   return paymentRowToDto(createdRow);
@@ -290,6 +337,20 @@ export async function createRentPayment(
     checkout_url: checkoutUrl,
     is_simulated: isSimulated,
     payment_ref_salt: salt,
+  });
+
+  await recordPaymentAudit(repo, {
+    actorId: input.user.id,
+    action: "PAYMENT_CREATED",
+    paymentId: createdRow.id,
+    meta: {
+      contractId: contract.id,
+      kind: "RENT",
+      periodNo: input.periodNo,
+      orderCode: createdRow.order_code.toString(),
+      businessAmount: businessAmount.toString(),
+      expectedAmount: expectedAmount.toString(),
+    },
   });
 
   return paymentRowToDto(createdRow);
@@ -530,6 +591,17 @@ export async function simulatePaymentFail(
     is_simulated: true,
   });
 
+  await recordPaymentAudit(repo, {
+    actorId: input.user.id,
+    action: "PAYMENT_FAILED",
+    paymentId: payment.id,
+    meta: {
+      contractId: payment.contract_id,
+      orderCode: payment.order_code.toString(),
+      reason: input.reason ?? "Mô phỏng thất bại",
+    },
+  });
+
   return paymentRowToDto(updatedPayment);
 }
 
@@ -547,6 +619,20 @@ export async function recheckPayment(
 
   if (!payment) {
     throw new ApiError("NOT_FOUND", undefined, "Không tìm thấy thông tin giao dịch thanh toán");
+  }
+
+  if (options?.user) {
+    const user = options.user;
+    if (user.role === "ADMIN_DEMO") {
+      if (user.adminScope === "VIEWER") {
+        throw new ApiError("FORBIDDEN", undefined, "Tài khoản chỉ xem không có quyền đối soát giao dịch này");
+      }
+    } else {
+      const contract = await repo.getContract(payment.contract_id);
+      if (!contract || (user.id !== contract.landlord_id && user.id !== contract.tenant_id)) {
+        throw new ApiError("FORBIDDEN", undefined, "Bạn không có quyền đối soát giao dịch thanh toán này");
+      }
+    }
   }
 
   // Nếu giao dịch đã thất bại hoặc hết hạn:
@@ -640,6 +726,15 @@ export async function getPaymentById(
   const payment = await repo.getPaymentById(paymentId);
   if (!payment) {
     throw new ApiError("NOT_FOUND", undefined, "Không tìm thấy giao dịch thanh toán");
+  }
+  if (options?.user) {
+    const user = options.user;
+    if (user.role !== "ADMIN_DEMO") {
+      const contract = await repo.getContract(payment.contract_id);
+      if (!contract || (user.id !== contract.landlord_id && user.id !== contract.tenant_id)) {
+        throw new ApiError("FORBIDDEN", undefined, "Bạn không có quyền xem giao dịch thanh toán này");
+      }
+    }
   }
   return paymentRowToDto(payment);
 }

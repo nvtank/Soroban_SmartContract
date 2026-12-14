@@ -112,6 +112,10 @@ export function SessionProvider({
       return;
     }
 
+    if (userKey === "admin") {
+      return;
+    }
+
     setIsLoading(true);
     try {
       const updated = await switchDemoUserAction(userKey);

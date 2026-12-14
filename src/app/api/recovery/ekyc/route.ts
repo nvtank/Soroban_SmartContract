@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { withApi, parseJson, ok, ApiError } from "@/lib/api/http";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { getOptionalUser } from "@/lib/supabase/session";
 
 const EkycSimulateSchema = z.object({
   requestId: z.string().uuid(),
@@ -22,8 +23,21 @@ export const POST = withApi(async (request: Request) => {
     throw new ApiError("NOT_FOUND", undefined, "Không tìm thấy yêu cầu khôi phục.");
   }
 
+  const sessionUser = await getOptionalUser();
+  if (sessionUser && sessionUser.role !== "ADMIN_DEMO" && sessionUser.id !== rec.user_id) {
+    throw new ApiError("FORBIDDEN", undefined, "Bạn không có quyền xác thực eKYC cho yêu cầu này.");
+  }
+
   if (rec.status !== "PENDING") {
     throw new ApiError("VALIDATION_ERROR", undefined, `Yêu cầu khôi phục ở trạng thái '${rec.status}', không thể thực hiện eKYC.`);
+  }
+
+  if (!rec.note || !rec.note.includes("[OTP_VERIFIED]")) {
+    throw new ApiError(
+      "VALIDATION_ERROR",
+      undefined,
+      "Cần hoàn tất xác thực mã OTP trước khi thực hiện bước eKYC.",
+    );
   }
 
   // Update note with eKYC simulated completion

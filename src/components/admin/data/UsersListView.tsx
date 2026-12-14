@@ -16,6 +16,7 @@ import {
   type FilterOption,
 } from "@/components/admin/table";
 import { AdminPageHeader } from "@/components/admin/shell/AdminPageHeader";
+import { useAdminLiveSync } from "@/components/admin/shared/AdminLiveSyncProvider";
 import { formatDate, formatRelativeTime, maskPhoneSafety, sortRows } from "./formatters";
 
 const ROLE_OPTIONS: FilterOption[] = [
@@ -33,6 +34,7 @@ const KYC_LABELS: Record<KycStatus, { label: string; className: string }> = {
 };
 
 export function UsersListView() {
+  const { syncVersion } = useAdminLiveSync();
   const { query, sortState, setSearch, setRole, setPage, toggleSort } = useAdminListQuery(20);
   const [retryTick, setRetryTick] = useState(0);
   const requestKey = `${query.page}|${query.pageSize}|${query.q ?? ""}|${query.role ?? ""}|${query.sort ?? ""}|${retryTick}`;
@@ -85,7 +87,7 @@ export function UsersListView() {
     return () => {
       active = false;
     };
-  }, [query, requestKey]);
+  }, [query, requestKey, syncVersion]);
 
   async function handleCreateUser(e: FormEvent) {
     e.preventDefault();

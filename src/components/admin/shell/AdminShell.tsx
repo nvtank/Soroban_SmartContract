@@ -8,6 +8,7 @@ import gsap from "gsap";
 import { AdminSidebarBrand, AdminSidebarNav, adminSectionTitle } from "./AdminSidebar";
 import { AdminTopBar } from "./AdminTopBar";
 import { AdminTourProvider } from "../tour/AdminTourProvider";
+import { AdminLiveSyncProvider } from "../shared/AdminLiveSyncProvider";
 
 gsap.registerPlugin(useGSAP);
 
@@ -155,8 +156,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (segment === "dang-nhap") return children;
 
   return (
-    <AdminTourProvider>
-      <AdminWorkspace segment={segment}>{children}</AdminWorkspace>
-    </AdminTourProvider>
+    <AdminLiveSyncProvider>
+      <AdminTourProvider>
+        <AdminWorkspace segment={segment}>{children}</AdminWorkspace>
+      </AdminTourProvider>
+    </AdminLiveSyncProvider>
   );
 }
