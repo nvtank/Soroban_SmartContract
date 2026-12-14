@@ -34,8 +34,8 @@ async function openContract(page: Page, room: string) {
   await expect(page.getByRole("heading", { level: 1 })).toContainText(room);
 }
 
-test.describe("E2E: Thanh toán thiếu rồi nộp đủ", () => {
-  test("người thuê nộp thiếu rồi nộp đủ ở màn hình thanh toán", async ({ page }) => {
+test.describe("E2E: Thanh toán mô phỏng VietQR", () => {
+  test("người thuê xác nhận thanh toán đủ 8.000đ và không hiển thị nút giả lập nộp thiếu", async ({ page }) => {
     await loginViaUi(page, TENANT1);
     await openContract(page, "Phòng 301");
     await page.getByRole("button", { name: /Tiền thuê/ }).first().click();
@@ -55,17 +55,10 @@ test.describe("E2E: Thanh toán thiếu rồi nộp đủ", () => {
     await expect(dialog.getByText("Thanh toán qua VietQR")).toBeVisible();
     await expect(dialog.getByText(/mức thu thử nghiệm:\s*8\.000\s*đ/i)).toBeVisible();
 
-    // 1. Giả lập nộp thiếu tiền
-    const underpaidBtn = dialog.getByRole("button", { name: "Giả lập: Nộp thiếu tiền" });
-    await expect(underpaidBtn).toBeVisible();
-    await underpaidBtn.click();
+    // Không còn hiển thị nút giả lập nộp thiếu tiền trên giao diện thanh toán
+    await expect(dialog.getByRole("button", { name: /Nộp thiếu tiền/i })).toHaveCount(0);
 
-    // Nhãn trạng thái nộp thiếu phải hiển thị đúng
-    await expect(dialog.getByText(/Nộp thiếu tiền|Nộp thiếu \(UNDERPAID\)/i).first()).toBeVisible({
-      timeout: 10_000,
-    });
-
-    // 2. Giả lập nộp đủ tiền
+    // Giả lập nộp đủ tiền
     const fullPayBtn = dialog.getByRole("button", { name: "Giả lập: Đã nhận đủ tiền" });
     await expect(fullPayBtn).toBeVisible();
     await fullPayBtn.click();

@@ -79,24 +79,18 @@ export function PaymentModal({ payment, roomLabel, onSuccess, onClose }: Payment
     };
   }, [payment.id, currentPayment.status, onSuccess, onClose]);
 
-  const handleSimulate = async (outcome: "CONFIRMED" | "UNDERPAID") => {
+  const handleSimulateFull = async () => {
     setLoading(true);
     setStatusMessage(null);
     setError(null);
     try {
-      const res = await apiClient.simulatePayment(payment.id, outcome);
+      const res = await apiClient.simulatePayment(payment.id, "CONFIRMED");
       setCurrentPayment(res.payment);
-
-      if (outcome === "CONFIRMED") {
-        setStatusMessage("Thanh toán thành công! Đang ghi nhận bằng chứng lên Stellar Testnet.");
-        setTimeout(() => {
-          onSuccess();
-          onClose();
-        }, 1200);
-      } else {
-        setStatusMessage("Đã nhận tiền thiếu so với yêu cầu. Trạng thái: Nộp thiếu (UNDERPAID).");
+      setStatusMessage("Thanh toán thành công! Đang ghi nhận bằng chứng lên Stellar Testnet.");
+      setTimeout(() => {
         onSuccess();
-      }
+        onClose();
+      }, 1200);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Lỗi xử lý giao dịch");
     } finally {
@@ -268,25 +262,15 @@ export function PaymentModal({ payment, roomLabel, onSuccess, onClose }: Payment
         {/* Bank simulation controls */}
         <div className="rounded-2xl border border-dashed border-line bg-surface/35 p-4 space-y-2.5">
           <div className="text-xs font-bold text-ink/75">Giả lập ngân hàng (demo)</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              data-tour="payment-simulate-full"
-              onClick={() => handleSimulate("CONFIRMED")}
-              disabled={loading || rechecking}
-              className="min-h-[42px] rounded-full bg-primary px-4 py-2 font-bold text-paper transition-colors hover:bg-primary-strong cursor-pointer disabled:opacity-50"
-            >
-              Giả lập: Đã nhận đủ tiền
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSimulate("UNDERPAID")}
-              disabled={loading || rechecking}
-              className="min-h-[42px] rounded-full border border-line bg-paper px-4 py-2 font-semibold text-ink transition-colors hover:bg-surface cursor-pointer disabled:opacity-50"
-            >
-              Giả lập: Nộp thiếu tiền
-            </button>
-          </div>
+          <button
+            type="button"
+            data-tour="payment-simulate-full"
+            onClick={handleSimulateFull}
+            disabled={loading || rechecking}
+            className="w-full min-h-[42px] rounded-full bg-primary px-4 py-2 text-xs font-bold text-paper transition-colors hover:bg-primary-strong cursor-pointer disabled:opacity-50"
+          >
+            Giả lập: Đã nhận đủ tiền
+          </button>
         </div>
       </div>
     </div>
